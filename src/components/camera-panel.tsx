@@ -5,7 +5,6 @@ import { CameraFeed } from '@/camera/feed';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 import { Label, Notice } from './ui';
-import { DemoCamera } from './demo-camera';
 import { IconButton } from './icon';
 
 export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
@@ -20,7 +19,7 @@ export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
     }, []),
   );
   const active =
-    focused && state.foreground && state.enabled && !state.demo && !!state.accessCode && !paused;
+    focused && state.foreground && state.enabled && !!state.accessCode && !paused;
   const profileId = state.profile?.id;
   return (
     <CameraAttempt
@@ -90,9 +89,7 @@ function CameraAttempt({
           minHeight: fullscreen ? 120 : undefined,
         }}
       >
-        {state.demo ? (
-          <DemoCamera />
-        ) : active && !failure && state.profile && state.accessCode ? (
+        {active && !failure && state.profile && state.accessCode ? (
           <CameraFeed
             key={`${profileId}-${attempt}`}
             profile={state.profile}
@@ -102,7 +99,7 @@ function CameraAttempt({
             onError={onError}
           />
         ) : null}
-        {!state.demo && (!ready || !active) && (
+        {(!ready || !active) && (
           <View
             style={{
               position: 'absolute',
@@ -153,7 +150,7 @@ function CameraAttempt({
             }}
           />
           <Label variant="caption" style={{ color: theme.onCamera }}>
-            {state.demo ? 'DEMO' : ready && active ? 'LIVE' : paused ? 'PAUSED' : 'CAMERA'}
+            {ready && active ? 'LIVE' : paused ? 'PAUSED' : 'CAMERA'}
           </Label>
         </View>
         {!fullscreen && (
@@ -167,25 +164,23 @@ function CameraAttempt({
             />
           </View>
         )}
-        {!state.demo && (
-          <View
-            style={{
-              position: 'absolute',
-              bottom: spacing.xs,
-              left: spacing.xs,
-              borderRadius: radius.sm,
-              backgroundColor: theme.cameraOverlay,
-            }}
-          >
-            <IconButton
-              name={failure || paused ? 'play' : 'pause'}
-              label={failure ? 'Retry camera' : paused ? 'Start camera' : 'Pause camera'}
-              inverse
-              disabled={!state.enabled || !state.accessCode}
-              onPress={failure ? retry : togglePause}
-            />
-          </View>
-        )}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: spacing.xs,
+            left: spacing.xs,
+            borderRadius: radius.sm,
+            backgroundColor: theme.cameraOverlay,
+          }}
+        >
+          <IconButton
+            name={failure || paused ? 'play' : 'pause'}
+            label={failure ? 'Retry camera' : paused ? 'Start camera' : 'Pause camera'}
+            inverse
+            disabled={!state.enabled || !state.accessCode}
+            onPress={failure ? retry : togglePause}
+          />
+        </View>
       </View>
       {failure && <Notice error>{failure}</Notice>}
     </View>

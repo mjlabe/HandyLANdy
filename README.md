@@ -2,7 +2,7 @@
 
 A React Native app for monitoring Bambu Lab printers over a local network. Built with Expo SDK 58 and TypeScript, with iOS as the first target.
 
-View job progress, temperatures, fans, AMS data, and the camera for a saved printer. Connections run in the foreground. Demo mode uses labeled sample data. Cloud accounts, printer controls, print uploads, and background notifications are outside the current scope.
+View job progress, temperatures, fans, AMS data, and the camera for a saved printer. Connections run in the foreground. Cloud accounts, printer controls, print uploads, and background notifications are outside the current scope.
 
 ## Development
 
@@ -27,7 +27,7 @@ make ios-sim
 
 Use `make help` for all targets. List simulators with `xcrun simctl list devices available` and physical devices with `xcrun xcdevice list`. Without a selector, run targets prefer a booted simulator or require a single connected physical device.
 
-Device builds require a trusted iPhone/iPad with Developer Mode enabled and an Apple signing identity configured in Xcode. Supply `DEVELOPMENT_TEAM` or set `ios.appleTeamId` in `app.json`. The build permits Xcode to update provisioning profiles. Change the bundle identifier if your team cannot provision `org.handylandy.app`. An Expo/EAS account is not required for local builds.
+Device builds require a trusted iPhone/iPad with Developer Mode enabled and an Apple signing identity configured in Xcode. Supply `DEVELOPMENT_TEAM` or set `ios.appleTeamId` in `app.json`. The build permits Xcode to register a selected physical device and update provisioning profiles. Change the bundle identifier if your team cannot provision `org.handylandy.app`. An Expo/EAS account is not required for local builds.
 
 Build-only targets default to Release and include the JavaScript bundle. Run targets default to Debug. Override either with `CONFIGURATION=Debug` or `CONFIGURATION=Release`. Debug apps need Metro when launched.
 
@@ -73,7 +73,7 @@ Keep changes focused and follow the existing module boundaries:
 | `src/components/` | Shared UI |
 | `src/printer/` | Protocol parsing, transports, and sessions |
 | `src/camera/` | Camera rendering |
-| `src/state/` | Selection, connection lifecycle, and demo state |
+| `src/state/` | Selection and connection lifecycle |
 | `src/storage/` | Profile metadata and credentials |
 | `scripts/` | Local builds, asset generation, and dependency patches |
 | `tests/` | Node tests, run with `tsx` |

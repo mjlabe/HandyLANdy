@@ -22,7 +22,7 @@ export class ProfileStorageError extends Error {
 
 export class CredentialStorageUnavailableError extends ProfileStorageError {
   constructor() {
-    super('Saving real printers requires iOS or Android secure credential storage. Use demo mode in the browser.', 'credentials-unavailable');
+    super('Saving printers requires iOS or Android secure credential storage.', 'credentials-unavailable');
   }
 }
 

@@ -86,18 +86,16 @@ test('foreground refreshes status and credentials; manual disconnect remains dis
   h.controller.dispose();
 });
 
-test('demo stops live session and clock updates only demo snapshot timestamps', async () => {
+test('clock updates do not fabricate fresh printer reports', async () => {
   const h = harness(); await h.controller.start();
   h.reads[0].pending.resolve('secret'); await flush();
-  h.controller.showDemo();
-  assert.equal(h.sessions[0].stopped, true);
-  const snapshot = h.controller.getSnapshot();
-  assert.equal(snapshot.demo, true); assert.equal(snapshot.profile?.id, 'demo'); assert.equal(snapshot.accessCode, undefined);
+  h.sessions[0].emit({ connection: 'connected', status: { lastReportAt: 1000, progress: 42 } });
   h.controller.tick(2000);
-  assert.equal(h.controller.getSnapshot().snapshot.status.lastReportAt, 2000);
-  h.controller.exitDemo();
-  assert.equal(h.controller.getSnapshot().demo, false);
-  assert.equal(h.controller.getSnapshot().profile?.id, one.id);
+  const snapshot = h.controller.getSnapshot();
+  assert.equal(snapshot.now, 2000);
+  assert.equal(snapshot.snapshot.status.lastReportAt, 1000);
+  assert.equal(snapshot.snapshot.status.progress, 42);
+  assert.equal(h.sessions[0].stopped, false);
   h.controller.dispose();
 });
 
@@ -143,20 +141,37 @@ test('load failure preserves saved state, retry preserves selection, and disposa
   assert.equal(h.controller.getSnapshot(), disposed);
 });
 
-test('demo remains accessible after saved profiles fail to load', async () => {
+test('no saved printers leaves status empty and opens no session', async () => {
   const h = harness();
+  h.repository.load = async () => [];
+  await h.controller.start();
+  h.controller.tick(2000);
+  const snapshot = h.controller.getSnapshot();
+  assert.equal(snapshot.loading, false);
+  assert.equal(snapshot.profile, undefined);
+  assert.deepEqual(snapshot.profiles, []);
+  assert.deepEqual(snapshot.snapshot, { connection: 'disconnected', status: {} });
+  assert.equal(h.reads.length, 0);
+  assert.equal(h.sessions.length, 0);
+  h.controller.dispose();
+});
+
+test('initial load failure stays disconnected until saved profiles can be loaded', async () => {
+  const h = harness();
+  const load = h.repository.load;
   h.repository.load = async () => { throw new Error('storage unavailable'); };
   await h.controller.start();
-  assert.ok(h.controller.getSnapshot().loadError);
-  h.controller.showDemo();
   const snapshot = h.controller.getSnapshot();
-  assert.equal(snapshot.demo, true);
   assert.equal(snapshot.loading, false);
-  assert.equal(snapshot.loadError, undefined);
-  assert.equal(snapshot.profile?.id, 'demo');
+  assert.ok(snapshot.loadError);
+  assert.equal(snapshot.profile, undefined);
   assert.deepEqual(snapshot.profiles, []);
-  h.controller.exitDemo();
-  assert.ok(h.controller.getSnapshot().loadError, 'leaving demo restores the saved profile recovery flow');
+  assert.deepEqual(snapshot.snapshot, { connection: 'disconnected', status: {} });
+  assert.equal(h.sessions.length, 0);
+  h.repository.load = load;
+  await h.controller.reload();
+  assert.equal(h.controller.getSnapshot().loadError, undefined);
+  assert.equal(h.controller.getSnapshot().profile?.id, one.id);
   h.controller.dispose();
 });
 

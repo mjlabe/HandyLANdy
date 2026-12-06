@@ -251,7 +251,7 @@ export default function ProfileScreen() {
         </Label>
       </Section>
       <Section>
-        <Host matchContents seedColor={theme.accent}>
+        <Host matchContents={{ vertical: true }} style={{ width: '100%' }} seedColor={theme.accent}>
           <Switch
             label="Allow printer self-signed certificate"
             testID="trust-certificate"

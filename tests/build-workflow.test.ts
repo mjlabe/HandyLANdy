@@ -162,3 +162,11 @@ test('setup fails with actionable prerequisites before installing dependencies',
   await assert.rejects(runSetup({ platform: 'darwin', nodeVersion: '20.0.0' }), /Node/);
   await assert.rejects(runSetup({ platform: 'darwin', nodeVersion: '22.21.1', runner: async () => { throw new Error('not found'); } }), /Xcode/);
 });
+
+test('device registration is allowed only for an explicitly selected physical destination', () => {
+  const options = parseOptions(['build', 'device'], { DEVELOPMENT_TEAM: 'AB12CD34EF' });
+  assert.ok(buildCommand(options, '/project', 'DEVICE-ID').args.includes('-allowProvisioningDeviceRegistration'));
+  assert.ok(!buildCommand(options, '/project').args.includes('-allowProvisioningDeviceRegistration'));
+  const simulator = parseOptions(['build', 'simulator'], {});
+  assert.ok(!buildCommand(simulator, '/project', 'SIM-ID').args.includes('-allowProvisioningDeviceRegistration'));
+});

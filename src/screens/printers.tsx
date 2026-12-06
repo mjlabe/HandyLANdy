@@ -2,7 +2,6 @@ import { Column, Host, ListItem, Text as NativeText } from '@expo/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { PrinterArt } from '@/components/printer-art';
-import { Icon } from '@/components/icon';
 import { Action, Label, Loading, Notice, Screen, Section } from '@/components/ui';
 import { usePrinters } from '@/state/printers';
 import { radius, useTheme } from '@/theme';
@@ -50,7 +49,7 @@ export default function PrintersScreen() {
                 supportingText={`${profile.model} · ${profile.host}`}
                 trailing={
                   <NativeText>
-                    {state.profile?.id === profile.id && !state.demo ? 'Selected' : 'Select'}
+                    {state.profile?.id === profile.id ? 'Selected' : 'Select'}
                   </NativeText>
                 }
               >
@@ -76,31 +75,13 @@ export default function PrintersScreen() {
         disabled={state.loading || !!state.loadError}
         onPress={() => router.push('/profile')}
       />
-      {state.profile && !state.demo && (
+      {state.profile && (
         <Action
           title={`Edit ${state.profile.name}`}
           secondary
           onPress={() => router.push({ pathname: '/profile', params: { id: state.profile!.id } })}
         />
       )}
-      <Section>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Icon name="printer" color={theme.accent} />
-          <Label variant="heading">Demo printer</Label>
-        </View>
-        <Label style={{ color: theme.muted }}>
-          Sample status, camera illustration, and AMS readings.
-        </Label>
-        <Action
-          title="Open demo"
-          secondary
-          testID="open-demo"
-          onPress={() => {
-            state.showDemo();
-            router.replace('/');
-          }}
-        />
-      </Section>
     </Screen>
   );
 }

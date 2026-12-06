@@ -1,12 +1,9 @@
 import type { PrinterProfile, PrinterSession, SessionSnapshot } from '../printer/types';
 import type { ProfileRepository } from '../storage/profiles';
-import { demoProfile, demoStatus } from './demo';
 
 interface PrinterActions {
   reload(): Promise<void>;
   select(id: string): void;
-  showDemo(): void;
-  exitDemo(): void;
   reconnect(): void;
   disconnect(): void;
   saveProfile(profile: PrinterProfile, accessCode: string): Promise<void>;
@@ -15,7 +12,6 @@ interface PrinterActions {
 export interface PrinterState extends PrinterActions {
   profiles: PrinterProfile[];
   profile?: PrinterProfile;
-  demo: boolean;
   now: number;
   loading: boolean;
   loadError?: string;
@@ -33,7 +29,6 @@ interface ControllerDependencies {
 interface ControllerData {
   profiles: PrinterProfile[];
   selectedId?: string;
-  demo: boolean;
   now: number;
   loading: boolean;
   loadError?: string;
@@ -55,15 +50,14 @@ export function createPrinterController({ repository, createSession, now = Date.
   let unsubscribeSession: (() => void) | undefined;
   let pending: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
-  let data: ControllerData = { profiles: [], demo: false, now: now(), loading: true, foreground: initialForeground, enabled: true, snapshot: disconnected() };
+  let data: ControllerData = { profiles: [], now: now(), loading: true, foreground: initialForeground, enabled: true, snapshot: disconnected() };
   let snapshot: PrinterState;
   const buildSnapshot = (): PrinterState => ({
     profiles: data.profiles,
-    profile: data.demo ? demoProfile : data.profiles.find((item) => item.id === data.selectedId),
-    // Preserve storage failures internally so leaving demo still offers recovery.
-    demo: data.demo, now: data.now, loading: data.demo ? false : data.loading, loadError: data.demo ? undefined : data.loadError,
+    profile: data.profiles.find((item) => item.id === data.selectedId),
+    now: data.now, loading: data.loading, loadError: data.loadError,
     accessCode: data.accessCode, foreground: data.foreground, enabled: data.enabled,
-    snapshot: data.demo ? { connection: 'connected', status: demoStatus(data.now) } : data.snapshot,
+    snapshot: data.snapshot,
     ...actions,
   });
   function publish(patch: Partial<ControllerData>) {
@@ -84,7 +78,7 @@ export function createPrinterController({ repository, createSession, now = Date.
     const expectedLifecycle = lifecycle;
     const next = { ...data, ...patch };
     const profile = next.profiles.find((item) => item.id === next.selectedId);
-    const shouldConnect = !!profile && !next.demo && next.foreground && next.enabled;
+    const shouldConnect = !!profile && next.foreground && next.enabled;
     // One publication changes identity and removes every previous connection value.
     publish({ ...patch, accessCode: undefined, snapshot: shouldConnect ? { connection: 'connecting', status: {} } : disconnected() });
     const current = () => active && lifecycle === expectedLifecycle && connection === expected;
@@ -136,9 +130,7 @@ export function createPrinterController({ repository, createSession, now = Date.
         } catch { if (current()) publish({ loading: false, loadError: LOAD_ERROR }); }
       });
     },
-    select(id) { if (data.profiles.some((item) => item.id === id)) reconfigure({ selectedId: id, demo: false, enabled: true }); },
-    showDemo() { reconfigure({ demo: true, enabled: false }); },
-    exitDemo() { reconfigure({ demo: false, enabled: true }); },
+    select(id) { if (data.profiles.some((item) => item.id === id)) reconfigure({ selectedId: id, enabled: true }); },
     reconnect() { reconfigure({ enabled: true }); },
     disconnect() { reconfigure({ enabled: false }); },
     async saveProfile(profile, accessCode) {
@@ -156,7 +148,7 @@ export function createPrinterController({ repository, createSession, now = Date.
         const profiles = data.profiles.some((item) => item.id === savedProfile.id)
           ? data.profiles.map((item) => item.id === savedProfile.id ? savedProfile : item)
           : [...data.profiles, savedProfile];
-        reconfigure({ profiles, selectedId: savedProfile.id, demo: false, enabled: true, loading: false, loadError: undefined });
+        reconfigure({ profiles, selectedId: savedProfile.id, enabled: true, loading: false, loadError: undefined });
       });
     },
     async removeProfile(id) {

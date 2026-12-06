@@ -72,16 +72,6 @@ export default function SettingsScreen() {
           </ListItem>
         </Column>
       </Host>
-      {state.demo && (
-        <Action
-          title="Leave demo"
-          onPress={() => {
-            state.exitDemo();
-            router.replace('/');
-          }}
-          secondary
-        />
-      )}
       <Section style={{ gap: spacing.sm }}>
         <Label variant="heading">Local data</Label>
         <Label style={{ color: theme.muted }}>

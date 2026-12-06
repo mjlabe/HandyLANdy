@@ -56,6 +56,7 @@ export function buildCommand(options, cwd, destinationId) {
       // needs no Apple account and preserves those entitlements for SecureStore.
       ...(options.platform === 'simulator' ? ['CODE_SIGNING_ALLOWED=YES', 'CODE_SIGN_IDENTITY=-'] : []),
       ...(options.platform === 'device' ? ['-allowProvisioningUpdates'] : []),
+      ...(options.platform === 'device' && destinationId ? ['-allowProvisioningDeviceRegistration'] : []),
       ...(options.team && options.platform === 'device' ? [`DEVELOPMENT_TEAM=${options.team}`] : []),
       'build',
     ],

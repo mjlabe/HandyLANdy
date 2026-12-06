@@ -15,17 +15,15 @@ function DeviceHeader() {
   const theme = useTheme();
   const { connection, status } = state.snapshot;
   const online = connection === 'connected' && !isStatusStale(status.lastReportAt, state.now);
-  const description = state.demo
-    ? 'Sample printer'
-    : !state.profile
-      ? 'Direct LAN monitoring'
-      : !state.foreground
-        ? 'Paused in background'
-        : online
-          ? 'Online · LAN'
-          : connection === 'connected'
-            ? 'Waiting for status'
-            : connection;
+  const description = !state.profile
+    ? 'Direct LAN monitoring'
+    : !state.foreground
+      ? 'Paused in background'
+      : online
+        ? 'Online · LAN'
+        : connection === 'connected'
+          ? 'Waiting for status'
+          : connection;
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: theme.surface }}>
       <View
@@ -64,7 +62,7 @@ function DeviceHeader() {
                   height: 5,
                   width: 5,
                   borderRadius: radius.full,
-                  backgroundColor: online || state.demo ? theme.accent : theme.muted,
+                  backgroundColor: online ? theme.accent : theme.muted,
                 }}
               />
               <Label variant="caption" style={{ color: theme.muted }}>
@@ -323,7 +321,7 @@ export default function DashboardScreen() {
   const state = usePrinters();
   const theme = useTheme();
   const { status, connection, error } = state.snapshot;
-  const stale = !state.demo && isStatusStale(status.lastReportAt, state.now);
+  const stale = isStatusStale(status.lastReportAt, state.now);
   const cancel = connection === 'connecting' || connection === 'reconnecting';
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -351,7 +349,6 @@ export default function DashboardScreen() {
                 void state.reload();
               }}
             />
-            <Action title="Explore demo" secondary onPress={state.showDemo} />
           </>
         ) : !state.profile ? (
           <>
@@ -369,36 +366,12 @@ export default function DashboardScreen() {
                 onPress={() => router.push('/profile')}
               />
             </Section>
-            <Action
-              title="Try a demo printer"
-              testID="open-demo"
-              secondary
-              onPress={state.showDemo}
-            />
             <Label variant="caption" style={{ textAlign: 'center', color: theme.muted }}>
               Have your printer IP, serial number, and LAN access code ready.
             </Label>
           </>
         ) : (
           <>
-            {state.demo && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Label variant="caption" style={{ color: theme.muted }}>
-                  Demo mode · Sample readings
-                </Label>
-                <Pressable accessibilityRole="button" onPress={state.exitDemo} hitSlop={12}>
-                  <Label variant="caption" style={{ color: theme.accent }}>
-                    Exit demo
-                  </Label>
-                </Pressable>
-              </View>
-            )}
             <CameraPanel />
             {error && <Notice error>{error}</Notice>}
             {stale && status.lastReportAt !== undefined && (
@@ -410,27 +383,23 @@ export default function DashboardScreen() {
             <JobSummary status={status} />
             <DeviceReadings status={status} />
             <FilamentSection status={status} />
-            {!state.demo && (
-              <Action
-                title={
-                  cancel
-                    ? 'Cancel connection'
-                    : state.enabled && connection === 'connected'
-                      ? 'Disconnect printer'
-                      : 'Reconnect printer'
-                }
-                secondary
-                onPress={
-                  cancel || (state.enabled && connection === 'connected')
-                    ? state.disconnect
-                    : state.reconnect
-                }
-              />
-            )}
+            <Action
+              title={
+                cancel
+                  ? 'Cancel connection'
+                  : state.enabled && connection === 'connected'
+                    ? 'Disconnect printer'
+                    : 'Reconnect printer'
+              }
+              secondary
+              onPress={
+                cancel || (state.enabled && connection === 'connected')
+                  ? state.disconnect
+                  : state.reconnect
+              }
+            />
             <Label variant="caption" style={{ color: theme.muted, textAlign: 'center' }}>
-              {state.demo
-                ? 'Sample data · No printer connected'
-                : 'Direct LAN · Foreground monitoring'}
+              Direct LAN · Foreground monitoring
             </Label>
           </>
         )}
