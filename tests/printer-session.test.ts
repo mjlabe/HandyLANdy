@@ -99,19 +99,225 @@ test('session requests pushall and version only after subscription acknowledgeme
   h.session.stop();
 });
 
+test('pause publishes once and waits for reported state instead of trusting a publish callback', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"RUNNING","mc_percent":20}}',
+  );
+  let settled = false;
+  const command = h.session.execute({ type: 'pause' }).then(() => {
+    settled = true;
+  });
+  const request = JSON.parse(c.requests.at(-1)!.payload);
+  assert.deepEqual(request, { print: { sequence_id: '3', command: 'pause', param: '' } });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"PAUSE"}}');
+  await command;
+  assert.equal(settled, true);
+  h.session.stop();
+});
+
+test('controls reject disconnected, stale, and inappropriate print states', async () => {
+  const h = harness();
+  await assert.rejects(h.session.execute({ type: 'stop' }), /connect/i);
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"IDLE"}}');
+  await assert.rejects(h.session.execute({ type: 'pause' }), /running/i);
+  await assert.rejects(h.session.execute({ type: 'light', on: true }), /light/i);
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"PAUSE","print_error":123}}',
+  );
+  await assert.rejects(h.session.execute({ type: 'resume' }), /resolve.*issue/i);
+  h.advance(30_000);
+  await assert.rejects(h.session.execute({ type: 'stop' }), /fresh|stale/i);
+  assert.equal(c.requests.length, 2);
+  h.session.stop();
+});
+
+test('resume, stop, and light requests use fixed commands and observed confirmations', async () => {
+  const h = harness();
+  h.session.start({ ...profile, model: 'A1' }, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"PAUSE","lights_report":[{"node":"chamber_light","mode":"off"}]}}',
+  );
+  const resume = h.session.execute({ type: 'resume' });
+  assert.equal(JSON.parse(c.requests.at(-1)!.payload).print.command, 'resume');
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"RUNNING"}}');
+  await resume;
+  const light = h.session.execute({ type: 'light', on: true });
+  assert.deepEqual(JSON.parse(c.requests.at(-1)!.payload), {
+    system: {
+      sequence_id: '4',
+      command: 'ledctrl',
+      led_node: 'chamber_light',
+      led_mode: 'on',
+      led_on_time: 500,
+      led_off_time: 500,
+      loop_times: 1,
+      interval_time: 1000,
+    },
+  });
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}',
+  );
+  await light;
+  const stop = h.session.execute({ type: 'stop' });
+  assert.equal(JSON.parse(c.requests.at(-1)!.payload).print.command, 'stop');
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"FAILED"}}');
+  await stop;
+  h.session.stop();
+});
+
+test('commands time out without replay and cancel on disconnect or a changed print', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"RUNNING","subtask_id":"one"}}',
+  );
+  const timeout = h.session.execute({ type: 'pause' });
+  await assert.rejects(h.session.execute({ type: 'stop' }), /pending|waiting/i);
+  h.advance(12_000);
+  await assert.rejects(timeout, /confirm/i);
+  const changed = h.session.execute({ type: 'stop' });
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"RUNNING","subtask_id":"two"}}',
+  );
+  await assert.rejects(changed, /print.*changed/i);
+  const cancelled = h.session.execute({ type: 'pause' });
+  c.events.closed();
+  await assert.rejects(cancelled, /connection.*changed/i);
+  h.advance(1000);
+  assert.equal(h.connections[1].requests.length, 0);
+  h.session.stop();
+});
+
+test('printer rejection and publish failure remain separate from telemetry and redact errors', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"RUNNING"}}');
+  const rejected = h.session.execute({ type: 'pause' });
+  c.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"command":"pause","sequence_id":"3","result":"fail","reason":"secret=12345678"}}',
+  );
+  await assert.rejects(rejected, /rejected/i);
+  assert.equal(h.snapshot().connection, 'connected');
+  c.transport.publish = (_topic, _payload, callback) => callback?.(new Error('secret=12345678'));
+  await assert.rejects(
+    h.session.execute({ type: 'pause' }),
+    (error) => !String(error).includes('12345678'),
+  );
+  assert.equal(h.snapshot().connection, 'connected');
+  h.session.stop();
+});
+
+test('a replacement connection needs its own status before controls can publish', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const first = h.connections[0];
+  first.events.connected();
+  first.ack?.();
+  first.events.message(
+    'device/SERIAL001/report',
+    '{"print":{"gcode_state":"RUNNING","subtask_id":"old","mc_percent":70}}',
+  );
+  first.events.closed();
+  h.advance(1000);
+  const second = h.connections[1];
+  second.events.connected();
+  second.ack?.();
+  await assert.rejects(h.session.execute({ type: 'stop' }), /fresh/i);
+  assert.equal(second.requests.length, 2);
+  second.events.message('device/SERIAL001/report', '{"print":{"nozzle_temper":210}}');
+  await assert.rejects(h.session.execute({ type: 'stop' }), /active print/i);
+  assert.equal(second.requests.length, 2);
+  h.session.stop();
+});
+
+test('a status response cannot confirm a command whose write later fails', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"RUNNING"}}');
+  let write!: (error?: Error) => void;
+  c.transport.publish = (_topic, _payload, callback) => {
+    write = callback!;
+  };
+  let confirmed = false;
+  const command = h.session.execute({ type: 'pause' }).then(() => {
+    confirmed = true;
+  });
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"PAUSE"}}');
+  await Promise.resolve();
+  assert.equal(confirmed, false);
+  write(new Error('secret=12345678'));
+  await assert.rejects(command, /could not be sent/i);
+  assert.equal(h.snapshot().connection, 'connected');
+  h.session.stop();
+});
+
+test('an obsolete command timeout cannot reject a newer command', async () => {
+  const h = harness();
+  h.session.start(profile, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"RUNNING"}}');
+  const pause = h.session.execute({ type: 'pause' });
+  const obsoleteTimeout = [...h.timers.values()][0].callback;
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"PAUSE"}}');
+  await pause;
+  const resume = h.session.execute({ type: 'resume' });
+  obsoleteTimeout();
+  c.events.message('device/SERIAL001/report', '{"print":{"gcode_state":"RUNNING"}}');
+  await resume;
+  h.session.stop();
+});
+
 test('A1 sessions filter unsupported sensors while retaining part cooling reports', () => {
   const h = harness();
   h.session.start({ ...profile, model: 'A1' }, '12345678');
   const c = h.connections[0];
   c.events.connected();
   c.ack?.();
-  c.events.message('device/SERIAL001/report', JSON.stringify({
-    print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0' },
-  }));
+  c.events.message(
+    'device/SERIAL001/report',
+    JSON.stringify({
+      print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0' },
+    }),
+  );
   assert.deepEqual(h.snapshot().status, {});
-  c.events.message('device/SERIAL001/report', JSON.stringify({
-    print: { nozzle_temper: 210, cooling_fan_speed: '7', chamber_temper: 5 },
-  }));
+  c.events.message(
+    'device/SERIAL001/report',
+    JSON.stringify({
+      print: { nozzle_temper: 210, cooling_fan_speed: '7', chamber_temper: 5 },
+    }),
+  );
   assert.equal(h.snapshot().status.nozzleTemperature, 210);
   assert.equal(h.snapshot().status.partFan, 47);
   assert.equal(h.snapshot().status.chamberTemperature, undefined);

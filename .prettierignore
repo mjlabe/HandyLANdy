@@ -1,0 +1,11 @@
+node_modules/
+.agents/
+.git/
+.expo/
+ios/
+android/
+build/
+dist/
+web-build/
+package-lock.json
+expo-env.d.ts

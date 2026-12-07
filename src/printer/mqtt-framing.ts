@@ -10,7 +10,9 @@ export class MqttPacketGate {
   private failed = false;
 
   constructor(private readonly onChunk: (chunk: Uint8Array) => void) {}
-  get bufferedBytes() { return this.headerSize; }
+  get bufferedBytes() {
+    return this.headerSize;
+  }
 
   reset() {
     this.headerSize = 0;
@@ -39,8 +41,10 @@ export class MqttPacketGate {
           if (this.headerSize === 5) throw new Error('Invalid MQTT remaining length.');
           continue;
         }
-        if (this.headerSize > 2 && byte === 0) throw new Error('Invalid MQTT remaining length encoding.');
-        if (this.headerSize + this.remainingLength > MAX_MQTT_PACKET_BYTES) throw new Error('Printer MQTT packet size exceeds the supported limit.');
+        if (this.headerSize > 2 && byte === 0)
+          throw new Error('Invalid MQTT remaining length encoding.');
+        if (this.headerSize + this.remainingLength > MAX_MQTT_PACKET_BYTES)
+          throw new Error('Printer MQTT packet size exceeds the supported limit.');
         const checkedHeader = this.header.slice(0, this.headerSize);
         this.bodyRemaining = this.remainingLength;
         this.headerSize = 0;

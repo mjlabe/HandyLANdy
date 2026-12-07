@@ -79,7 +79,9 @@ export default function PrintersScreen() {
         <Action
           title={`Settings for ${state.profile.name}`}
           secondary
-          onPress={() => router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })}
+          onPress={() =>
+            router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })
+          }
         />
       )}
     </Screen>

@@ -18,8 +18,7 @@ export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
       return () => setFocused(false);
     }, []),
   );
-  const active =
-    focused && state.foreground && state.enabled && !!state.accessCode && !paused;
+  const active = focused && state.foreground && state.enabled && !!state.accessCode && !paused;
   const profileId = state.profile?.id;
   return (
     <CameraAttempt

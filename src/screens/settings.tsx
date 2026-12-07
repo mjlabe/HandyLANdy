@@ -106,8 +106,8 @@ export default function SettingsScreen() {
       <Section style={{ gap: spacing.sm }}>
         <Label variant="heading">About</Label>
         <Label variant="caption" style={{ color: theme.muted }}>
-          Version 0.1.0 · Open source · MIT license{'\n'}Independent community project.
-          Reference: PandaBeFree (MIT), © 2026 PandaBeFree Contributors.
+          Version 0.1.0 · Open source · MIT license{'\n'}Independent community project. Reference:
+          PandaBeFree (MIT), © 2026 PandaBeFree Contributors.
         </Label>
         <Action
           title="PandaBeFree reference ↗"

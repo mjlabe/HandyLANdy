@@ -22,8 +22,15 @@ export class JpegFrameParser {
   private failed = false;
 
   constructor(private readonly onFrame: (jpeg: Uint8Array) => void) {}
-  get bufferedBytes() { return this.headerSize + this.bodySize; }
-  reset() { this.headerSize = 0; this.body = undefined; this.bodySize = 0; this.failed = false; }
+  get bufferedBytes() {
+    return this.headerSize + this.bodySize;
+  }
+  reset() {
+    this.headerSize = 0;
+    this.body = undefined;
+    this.bodySize = 0;
+    this.failed = false;
+  }
 
   push(chunk: Uint8Array) {
     if (this.failed) return;
@@ -37,7 +44,8 @@ export class JpegFrameParser {
           offset += count;
           if (this.headerSize < 16) continue;
           const length = new DataView(this.header.buffer).getUint32(0, true);
-          if (length < 4 || length > MAX_FRAME_BYTES) throw new Error('Invalid camera frame length.');
+          if (length < 4 || length > MAX_FRAME_BYTES)
+            throw new Error('Invalid camera frame length.');
           this.body = new Uint8Array(length);
           this.headerSize = 0;
         }
@@ -49,10 +57,20 @@ export class JpegFrameParser {
           const jpeg = this.body;
           this.body = undefined;
           this.bodySize = 0;
-          if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[jpeg.length - 2] !== 0xff || jpeg[jpeg.length - 1] !== 0xd9) throw new Error('Invalid JPEG camera frame.');
+          if (
+            jpeg[0] !== 0xff ||
+            jpeg[1] !== 0xd8 ||
+            jpeg[jpeg.length - 2] !== 0xff ||
+            jpeg[jpeg.length - 1] !== 0xd9
+          )
+            throw new Error('Invalid JPEG camera frame.');
           this.onFrame(jpeg);
         }
       }
-    } catch (error) { this.reset(); this.failed = true; throw error; }
+    } catch (error) {
+      this.reset();
+      this.failed = true;
+      throw error;
+    }
   }
 }

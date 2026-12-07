@@ -24,7 +24,8 @@ test('fails closed if a dependency update changes the patch location', () => {
 });
 
 test('native VLC error states emit a safe event even without an error dialog', () => {
-  const original = '// This callback doesn\'t have any data about the error, we need to rely on the error dialog\n                [self _release];';
+  const original =
+    "// This callback doesn't have any data about the error, we need to rely on the error dialog\n                [self _release];";
   const patched = patchIosErrorEvents(original);
   assert.match(patched, /self.onVideoError\(@\{/);
   assert.match(patched, /@"Camera stream failed"/);

@@ -19,7 +19,15 @@ interface CredentialStore extends KeyValueStore {
 }
 
 export class ProfileStorageError extends Error {
-  constructor(message: string, readonly code: 'invalid-profile' | 'corrupt-metadata' | 'storage-failed' | 'recovery-failed' | 'credentials-unavailable') {
+  constructor(
+    message: string,
+    readonly code:
+      | 'invalid-profile'
+      | 'corrupt-metadata'
+      | 'storage-failed'
+      | 'recovery-failed'
+      | 'credentials-unavailable',
+  ) {
     super(message);
     this.name = 'ProfileStorageError';
   }
@@ -27,16 +35,23 @@ export class ProfileStorageError extends Error {
 
 export class CredentialStorageUnavailableError extends ProfileStorageError {
   constructor() {
-    super('Saving printers requires iOS or Android secure credential storage.', 'credentials-unavailable');
+    super(
+      'Saving printers requires iOS or Android secure credential storage.',
+      'credentials-unavailable',
+    );
   }
 }
 
 const METADATA_KEY = 'handylandy.printer-profiles.v1';
-const validString = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const validString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
 
 function validateId(id: unknown): asserts id is string {
   if (!validString(id) || id.length > 128) {
-    throw new ProfileStorageError('Printer profile ID must contain 1–128 characters.', 'invalid-profile');
+    throw new ProfileStorageError(
+      'Printer profile ID must contain 1–128 characters.',
+      'invalid-profile',
+    );
   }
 }
 
@@ -46,15 +61,31 @@ function canonicalProfile(value: unknown): PrinterProfile {
   }
   const item = value as Record<string, unknown>;
   validateId(item.id);
-  if (!validString(item.name) || !validString(item.host) || !validString(item.serial) || !validString(item.model)
-    || (item.cameraProtocol !== 'rtsps' && item.cameraProtocol !== 'jpeg') || typeof item.trustSelfSigned !== 'boolean') {
-    throw new ProfileStorageError('Printer profile has invalid or missing fields.', 'invalid-profile');
+  if (
+    !validString(item.name) ||
+    !validString(item.host) ||
+    !validString(item.serial) ||
+    !validString(item.model) ||
+    (item.cameraProtocol !== 'rtsps' && item.cameraProtocol !== 'jpeg') ||
+    typeof item.trustSelfSigned !== 'boolean'
+  ) {
+    throw new ProfileStorageError(
+      'Printer profile has invalid or missing fields.',
+      'invalid-profile',
+    );
   }
   // Pick fields explicitly: callers and legacy JSON may contain sensitive extras.
   return {
-    id: item.id, name: item.name, host: item.host, serial: item.serial, model: item.model,
-    cameraProtocol: item.cameraProtocol, trustSelfSigned: item.trustSelfSigned,
-    ...(item.notifications === undefined ? {} : { notifications: notificationPreferences(item.notifications) }),
+    id: item.id,
+    name: item.name,
+    host: item.host,
+    serial: item.serial,
+    model: item.model,
+    cameraProtocol: item.cameraProtocol,
+    trustSelfSigned: item.trustSelfSigned,
+    ...(item.notifications === undefined
+      ? {}
+      : { notifications: notificationPreferences(item.notifications) }),
   };
 }
 
@@ -64,11 +95,14 @@ function parseProfiles(raw: string | null): PrinterProfile[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error();
     const profiles = parsed.map(canonicalProfile);
-    if (new Set(profiles.map(profile => profile.id)).size !== profiles.length) throw new Error();
+    if (new Set(profiles.map((profile) => profile.id)).size !== profiles.length) throw new Error();
     return profiles;
   } catch {
     // Do not clear corrupt data or put its potentially sensitive contents in errors.
-    throw new ProfileStorageError('Stored printer profiles could not be read. Stored data was preserved; restore a valid backup or reset app storage to recover.', 'corrupt-metadata');
+    throw new ProfileStorageError(
+      'Stored printer profiles could not be read. Stored data was preserved; restore a valid backup or reset app storage to recover.',
+      'corrupt-metadata',
+    );
   }
 }
 
@@ -76,7 +110,8 @@ function credentialKey(id: string): string {
   validateId(id);
   // Fixed-width UTF-16 encoding is injective and uses only SecureStore-safe characters.
   let encoded = '';
-  for (let index = 0; index < id.length; index++) encoded += id.charCodeAt(index).toString(16).padStart(4, '0');
+  for (let index = 0; index < id.length; index++)
+    encoded += id.charCodeAt(index).toString(16).padStart(4, '0');
   return `handylandy.access.${encoded}`;
 }
 
@@ -84,7 +119,10 @@ function credentialKey(id: string): string {
  * Stores cannot share a transaction: rollback handles rejected writes (including ones
  * that changed data), but OS termination and persistent rollback failures need recovery.
  */
-export function createProfileRepository(metadataStore: KeyValueStore, secretStore: CredentialStore): ProfileRepository {
+export function createProfileRepository(
+  metadataStore: KeyValueStore,
+  secretStore: CredentialStore,
+): ProfileRepository {
   let pending: Promise<unknown> = Promise.resolve();
   function serialized<T>(operation: () => Promise<T>): Promise<T> {
     const result = pending.then(operation);
@@ -97,7 +135,10 @@ export function createProfileRepository(metadataStore: KeyValueStore, secretStor
     try {
       raw = await metadataStore.getItem(METADATA_KEY);
     } catch {
-      throw new ProfileStorageError('Could not read stored printer profiles. Try again.', 'storage-failed');
+      throw new ProfileStorageError(
+        'Could not read stored printer profiles. Try again.',
+        'storage-failed',
+      );
     }
     return { raw, profiles: parseProfiles(raw) };
   }
@@ -107,40 +148,74 @@ export function createProfileRepository(metadataStore: KeyValueStore, secretStor
       return await secretStore.getItem(key);
     } catch (error) {
       if (error instanceof CredentialStorageUnavailableError) throw error;
-      throw new ProfileStorageError('Could not read the printer access code from secure storage. Try again.', 'storage-failed');
+      throw new ProfileStorageError(
+        'Could not read the printer access code from secure storage. Try again.',
+        'storage-failed',
+      );
     }
   }
 
-  async function restore(store: CredentialStore, key: string, previous: string | null, backgroundAccessible = false) {
+  async function restore(
+    store: CredentialStore,
+    key: string,
+    previous: string | null,
+    backgroundAccessible = false,
+  ) {
     if (previous === null) await store.removeItem(key);
     else await store.setItem(key, previous, backgroundAccessible);
   }
 
-  async function mutate(id: string, operation: 'save' | 'remove', profile?: PrinterProfile, accessCode?: string) {
+  async function mutate(
+    id: string,
+    operation: 'save' | 'remove',
+    profile?: PrinterProfile,
+    accessCode?: string,
+  ) {
     const key = credentialKey(id);
     const { raw, profiles } = await readMetadata();
     const previousSecret = await readCredential(key);
-    const nextProfiles = operation === 'remove'
-      ? profiles.filter(item => item.id !== id)
-      : profiles.some(item => item.id === id)
-        ? profiles.map(item => item.id === id ? profile! : item)
-        : [...profiles, profile!];
+    const nextProfiles =
+      operation === 'remove'
+        ? profiles.filter((item) => item.id !== id)
+        : profiles.some((item) => item.id === id)
+          ? profiles.map((item) => (item.id === id ? profile! : item))
+          : [...profiles, profile!];
     let metadataAttempted = false;
     try {
-      if (operation === 'save') await secretStore.setItem(key, accessCode!, profile?.notifications?.enabled === true && profile.notifications.intervalMinutes !== undefined);
+      if (operation === 'save')
+        await secretStore.setItem(
+          key,
+          accessCode!,
+          profile?.notifications?.enabled === true &&
+            profile.notifications.intervalMinutes !== undefined,
+        );
       else await secretStore.removeItem(key);
       metadataAttempted = true;
       await metadataStore.setItem(METADATA_KEY, JSON.stringify(nextProfiles));
     } catch {
       // Attempt both restores even if one fails; never expose storage-provider text.
-      const previousNotifications = profiles.find(item => item.id === id)?.notifications;
-      const recovery = [restore(secretStore, key, previousSecret, previousNotifications?.enabled === true && previousNotifications.intervalMinutes !== undefined)];
+      const previousNotifications = profiles.find((item) => item.id === id)?.notifications;
+      const recovery = [
+        restore(
+          secretStore,
+          key,
+          previousSecret,
+          previousNotifications?.enabled === true &&
+            previousNotifications.intervalMinutes !== undefined,
+        ),
+      ];
       if (metadataAttempted) recovery.push(restore(metadataStore, METADATA_KEY, raw));
       const results = await Promise.allSettled(recovery);
-      if (results.some(result => result.status === 'rejected')) {
-        throw new ProfileStorageError(`Could not ${operation} printer profile or fully restore its previous storage. Retry the operation to recover.`, 'recovery-failed');
+      if (results.some((result) => result.status === 'rejected')) {
+        throw new ProfileStorageError(
+          `Could not ${operation} printer profile or fully restore its previous storage. Retry the operation to recover.`,
+          'recovery-failed',
+        );
       }
-      throw new ProfileStorageError(`Could not ${operation} printer profile. Previous values were restored; try again.`, 'storage-failed');
+      throw new ProfileStorageError(
+        `Could not ${operation} printer profile. Previous values were restored; try again.`,
+        'storage-failed',
+      );
     }
   }
 
@@ -148,7 +223,8 @@ export function createProfileRepository(metadataStore: KeyValueStore, secretStor
     load: () => serialized(async () => (await readMetadata()).profiles),
     async save(profile, accessCode) {
       const safeProfile = canonicalProfile(profile);
-      if (!validString(accessCode)) throw new ProfileStorageError('Printer access code is required.', 'invalid-profile');
+      if (!validString(accessCode))
+        throw new ProfileStorageError('Printer access code is required.', 'invalid-profile');
       return serialized(() => mutate(safeProfile.id, 'save', safeProfile, accessCode));
     },
     async remove(id) {

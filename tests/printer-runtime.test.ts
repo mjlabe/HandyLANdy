@@ -3,10 +3,17 @@ import test from 'node:test';
 import { ensureMqttRuntime, type MqttRuntimeProcess } from '../src/printer/runtime';
 
 test('provides the asynchronous nextTick API missing from React Native process', async () => {
-  const runtime: MqttRuntimeProcess & { env: { NODE_ENV: string } } = { env: { NODE_ENV: 'development' } };
+  const runtime: MqttRuntimeProcess & { env: { NODE_ENV: string } } = {
+    env: { NODE_ENV: 'development' },
+  };
   ensureMqttRuntime(runtime);
   const calls: string[] = [];
-  const done = new Promise<void>(resolve => runtime.nextTick!((value) => { calls.push(String(value)); resolve(); }, 'packet uncorked'));
+  const done = new Promise<void>((resolve) =>
+    runtime.nextTick!((value) => {
+      calls.push(String(value));
+      resolve();
+    }, 'packet uncorked'),
+  );
   assert.deepEqual(calls, []);
   await done;
   assert.deepEqual(calls, ['packet uncorked']);

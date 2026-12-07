@@ -21,10 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "org.handylandy.app",
-      "permissions": [
-        "android.permission.INTERNET",
-        "android.permission.ACCESS_NETWORK_STATE"
-      ]
+      "permissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]
     },
     "web": {
       "output": "static",

@@ -19,7 +19,10 @@ let registration: Promise<void> = Promise.resolve();
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
   }),
 });
 
@@ -31,7 +34,8 @@ async function permitted() {
 async function configureChannel() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Printer status', importance: AndroidImportance.DEFAULT,
+      name: 'Printer status',
+      importance: AndroidImportance.DEFAULT,
     });
   }
 }
@@ -45,10 +49,14 @@ const monitor = createNotificationMonitor({
   },
   poll: (profile, signal) => pollPrinter(profile, profileRepository, createPrinterSession, signal),
   async deliver(profile, alert, identifier, signal) {
-    if (!await permitted()) throw new Error('Notifications are disabled in system settings.');
+    if (!(await permitted())) throw new Error('Notifications are disabled in system settings.');
     await configureChannel();
-    const saved = (await profileRepository.load()).find(item => item.id === profile.id);
-    if (signal?.aborted || !saved || notificationFingerprint(saved) !== notificationFingerprint(profile)) {
+    const saved = (await profileRepository.load()).find((item) => item.id === profile.id);
+    if (
+      signal?.aborted ||
+      !saved ||
+      notificationFingerprint(saved) !== notificationFingerprint(profile)
+    ) {
       throw new Error('Printer alert settings changed.');
     }
     await Notifications.scheduleNotificationAsync({
@@ -88,8 +96,14 @@ if (!TaskManager.isTaskDefined(TASK_NAME)) {
   });
 }
 
-export function cancelBackgroundChecks() { backgroundRun?.abort(); }
-export async function observePrinter(profile: PrinterProfile, status: PrinterStatus, signal?: AbortSignal) {
+export function cancelBackgroundChecks() {
+  backgroundRun?.abort();
+}
+export async function observePrinter(
+  profile: PrinterProfile,
+  status: PrinterStatus,
+  signal?: AbortSignal,
+) {
   if (!profile.notifications?.enabled) return;
   const resumed = await monitor.observe(profile, status, signal);
   if (resumed) await refreshBackgroundRegistration();
@@ -100,7 +114,9 @@ export const resumeBackgroundPolling = monitor.resume;
 
 export async function requestNotificationPermission() {
   await configureChannel();
-  await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } });
+  await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowSound: true, allowBadge: false },
+  });
   return permitted();
 }
 
@@ -108,33 +124,50 @@ export async function notificationAvailability() {
   return {
     supported: true,
     permitted: await permitted(),
-    backgroundAvailable: await BackgroundTask.getStatusAsync() === BackgroundTask.BackgroundTaskStatus.Available,
+    backgroundAvailable:
+      (await BackgroundTask.getStatusAsync()) === BackgroundTask.BackgroundTaskStatus.Available,
     registered: await TaskManager.isTaskRegisteredAsync(TASK_NAME),
   };
 }
 
 export function refreshBackgroundRegistration() {
-  const operation = registration.catch(() => undefined).then(async () => {
-    const profiles = await profileRepository.load();
-    const intervals: number[] = [];
-    for (const profile of profiles) {
-      if (!profile.notifications?.enabled || profile.notifications.intervalMinutes === undefined) continue;
-      const record = await monitor.getRecord(profile.id);
-      if (record?.failedAttempts === 3 && record.fingerprint === notificationFingerprint(profile)) continue;
-      intervals.push(profile.notifications.intervalMinutes);
-    }
-    const wanted = intervals.length > 0 && await permitted();
-    if (wanted && await BackgroundTask.getStatusAsync() !== BackgroundTask.BackgroundTaskStatus.Available) return;
-    await reconcileBackgroundRegistration({
-      isRegistered: () => TaskManager.isTaskRegisteredAsync(TASK_NAME),
-      async getInterval() {
-        const options = await TaskManager.getTaskOptionsAsync<{ minimumInterval?: unknown } | null>(TASK_NAME);
-        return typeof options?.minimumInterval === 'number' ? options.minimumInterval : undefined;
-      },
-      register: minimumInterval => BackgroundTask.registerTaskAsync(TASK_NAME, { minimumInterval }),
-      unregister: () => BackgroundTask.unregisterTaskAsync(TASK_NAME),
-    }, wanted ? Math.min(...intervals) : undefined);
-  });
+  const operation = registration
+    .catch(() => undefined)
+    .then(async () => {
+      const profiles = await profileRepository.load();
+      const intervals: number[] = [];
+      for (const profile of profiles) {
+        if (!profile.notifications?.enabled || profile.notifications.intervalMinutes === undefined)
+          continue;
+        const record = await monitor.getRecord(profile.id);
+        if (record?.failedAttempts === 3 && record.fingerprint === notificationFingerprint(profile))
+          continue;
+        intervals.push(profile.notifications.intervalMinutes);
+      }
+      const wanted = intervals.length > 0 && (await permitted());
+      if (
+        wanted &&
+        (await BackgroundTask.getStatusAsync()) !== BackgroundTask.BackgroundTaskStatus.Available
+      )
+        return;
+      await reconcileBackgroundRegistration(
+        {
+          isRegistered: () => TaskManager.isTaskRegisteredAsync(TASK_NAME),
+          async getInterval() {
+            const options = await TaskManager.getTaskOptionsAsync<{
+              minimumInterval?: unknown;
+            } | null>(TASK_NAME);
+            return typeof options?.minimumInterval === 'number'
+              ? options.minimumInterval
+              : undefined;
+          },
+          register: (minimumInterval) =>
+            BackgroundTask.registerTaskAsync(TASK_NAME, { minimumInterval }),
+          unregister: () => BackgroundTask.unregisterTaskAsync(TASK_NAME),
+        },
+        wanted ? Math.min(...intervals) : undefined,
+      );
+    });
   registration = operation;
   return operation;
 }

@@ -52,10 +52,12 @@ export interface PrinterStatus {
   partFan?: number;
   auxiliaryFan?: number;
   chamberFan?: number;
+  lightOn?: boolean;
   ams?: AmsUnit[];
 }
 
-export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
+export type ConnectionState =
+  'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
 
 export interface SessionSnapshot {
   connection: ConnectionState;
@@ -66,5 +68,8 @@ export interface SessionSnapshot {
 export interface PrinterSession {
   start(profile: PrinterProfile, accessCode: string): void;
   stop(): void;
+  execute(command: PrinterCommand): Promise<void>;
   subscribe(listener: (snapshot: SessionSnapshot) => void): () => void;
 }
+
+export type PrinterCommand = { type: 'pause' | 'resume' | 'stop' } | { type: 'light'; on: boolean };

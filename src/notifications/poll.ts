@@ -29,21 +29,38 @@ export function pollPrinter(
     const cancel = () => finish();
     const timer = setTimeout(cancel, timeoutMs);
     signal.addEventListener('abort', cancel, { once: true });
-    if (signal.aborted) { finish(); return; }
-    void repository.getAccessCode(profile.id).then(code => {
-      if (finished || signal.aborted) return;
-      if (!code) { finish(); return; }
-      session = createSession();
-      unsubscribe = session.subscribe(snapshot => {
-        if (finished) return;
-        if (snapshot.connection === 'failed' || snapshot.connection === 'reconnecting') { finish(); return; }
-        if (snapshot.connection !== 'connected' || snapshot.status.lastReportAt === undefined || !snapshot.status.state) return;
-        latest = snapshot.status;
-        // Gather adjacent pushall fragments without extending the connection indefinitely.
-        settleTimer ??= setTimeout(() => finish(latest), 300);
-      });
-      if (finished) unsubscribe();
-      else session.start(profile, code);
-    }).catch(() => finish());
+    if (signal.aborted) {
+      finish();
+      return;
+    }
+    void repository
+      .getAccessCode(profile.id)
+      .then((code) => {
+        if (finished || signal.aborted) return;
+        if (!code) {
+          finish();
+          return;
+        }
+        session = createSession();
+        unsubscribe = session.subscribe((snapshot) => {
+          if (finished) return;
+          if (snapshot.connection === 'failed' || snapshot.connection === 'reconnecting') {
+            finish();
+            return;
+          }
+          if (
+            snapshot.connection !== 'connected' ||
+            snapshot.status.lastReportAt === undefined ||
+            !snapshot.status.state
+          )
+            return;
+          latest = snapshot.status;
+          // Gather adjacent pushall fragments without extending the connection indefinitely.
+          settleTimer ??= setTimeout(() => finish(latest), 300);
+        });
+        if (finished) unsubscribe();
+        else session.start(profile, code);
+      })
+      .catch(() => finish());
   });
 }

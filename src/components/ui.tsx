@@ -69,12 +69,14 @@ export function Action({
   secondary,
   disabled,
   testID,
+  destructive,
 }: {
   title: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
   testID?: string;
+  destructive?: boolean;
 }) {
   const theme = useTheme();
   const ios = Platform.OS === 'ios';
@@ -94,7 +96,7 @@ export function Action({
           paddingVertical: ios ? 0 : 12,
           paddingHorizontal: ios ? 0 : spacing.md,
           borderRadius: radius.sm,
-          backgroundColor: secondary ? theme.control : theme.accent,
+          backgroundColor: secondary ? theme.control : destructive ? theme.danger : theme.accent,
         }}
       >
         <NativeText
@@ -112,7 +114,7 @@ export function Action({
             fontSize: 14,
             fontWeight: '600',
             textAlign: 'center',
-            color: secondary ? theme.text : theme.onAccent,
+            color: secondary ? (destructive ? theme.danger : theme.text) : theme.onAccent,
           }}
         >
           {title}

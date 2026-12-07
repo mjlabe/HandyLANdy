@@ -6,12 +6,13 @@ and corresponding-source bundle for a distributed app binary.
 
 ## Reference and principal dependencies
 
-| Component | Version / role | Copyright | License |
-| --- | --- | --- | --- |
-| [PandaBeFree](https://github.com/MiguelSchulz/panda-be-free) | Protocol reference; no source files copied | © 2026 PandaBeFree Contributors | [MIT](https://github.com/MiguelSchulz/panda-be-free/blob/main/LICENSE) |
-| [react-native-tcp-socket](https://github.com/Rapsssito/react-native-tcp-socket) | 6.4.3; native TCP/TLS | © 2019 Rapsssito | MIT |
-| [MQTT.js](https://github.com/mqttjs/MQTT.js) | 5.16.1; MQTT protocol | © 2015–2016 MQTT.js contributors; © 2011–2014 Adam Rudd | MIT |
-| [react-native-vlc-media-player](https://github.com/razorRun/react-native-vlc-media-player) | 1.0.98; native player wrapper | © 2016 Brent Vatne, Baris Sencan | MIT |
+| Component                                                                                  | Version / role                                                              | Copyright                                               | License                                                                |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [PandaBeFree](https://github.com/MiguelSchulz/panda-be-free)                               | Protocol reference; no source files copied                                  | © 2026 PandaBeFree Contributors                         | [MIT](https://github.com/MiguelSchulz/panda-be-free/blob/main/LICENSE) |
+| [Expo skills](https://github.com/expo/skills)                                              | Vendored AI guidance in `.agents/skills/`; pinned revision documented there | © 2025-present 650 Industries, Inc. (aka Expo)          | [MIT](.agents/skills/LICENSE)                                          |
+| [react-native-tcp-socket](https://github.com/Rapsssito/react-native-tcp-socket)            | 6.4.3; native TCP/TLS                                                       | © 2019 Rapsssito                                        | MIT                                                                    |
+| [MQTT.js](https://github.com/mqttjs/MQTT.js)                                               | 5.16.1; MQTT protocol                                                       | © 2015–2016 MQTT.js contributors; © 2011–2014 Adam Rudd | MIT                                                                    |
+| [react-native-vlc-media-player](https://github.com/razorRun/react-native-vlc-media-player) | 1.0.98; native player wrapper                                               | © 2016 Brent Vatne, Baris Sencan                        | MIT                                                                    |
 
 The MIT permission and disclaimer for these components follows:
 

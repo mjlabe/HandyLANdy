@@ -43,6 +43,9 @@
 
 ## Tech stack and local development
 
+- Official Expo and EAS skills are checked into `.agents/skills/`. Start Expo work with `.agents/skills/expo-overview/SKILL.md`, then load the relevant skill for the task.
+- User instructions and these project rules take precedence over skill defaults, including Git permissions, installed-tool commands, and non-destructive native builds. See `.agents/skills/UPSTREAM.md` for the pinned upstream source.
+
 - **App:** Expo SDK 58, React Native 0.88, React, TypeScript, and Expo Router. iOS is the first implementation target; keep shared code portable to Android.
 - **Printer protocols:** direct LAN MQTT over TLS, RTSPS cameras, and authenticated TLS JPEG cameras. Prefer existing cross-platform native libraries over custom Swift/Kotlin modules when they meet the requirements.
 - **Persistence:** AsyncStorage for non-secret profile metadata and Expo SecureStore for access codes. Never persist credentials in metadata, source, fixtures containing real data, logs, screenshots, or issue reports.

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, Label, Loading, Notice, Section } from '@/components/ui';
 import { CameraPanel } from '@/components/camera-panel';
+import { PrinterControls } from '@/components/printer-controls';
 import { Icon, IconButton } from '@/components/icon';
 import { PrinterArt } from '@/components/printer-art';
 import type { FilamentTray, PrinterStatus } from '@/printer/types';
@@ -198,6 +199,11 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
                 Chamber
               </Label>
               <Label variant="heading">{formatTemperature(status.chamberTemperature)}</Label>
+              {capabilities.chamberFan && (
+                <Label variant="caption" style={{ color: theme.muted }}>
+                  Fan {status.chamberFan === undefined ? '—' : `${Math.round(status.chamberFan)}%`}
+                </Label>
+              )}
             </Section>
           )}
           <Section style={{ flex: 1, padding: 12, gap: 6 }}>
@@ -210,12 +216,10 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
             <Label variant="heading">
               {status.partFan === undefined ? '—' : `${Math.round(status.partFan)}%`}
             </Label>
-            {(capabilities.auxiliaryFan || capabilities.chamberFan) && (
+            {capabilities.auxiliaryFan && (
               <Label variant="caption" style={{ color: theme.muted }}>
-                {[
-                  capabilities.auxiliaryFan ? `Aux ${status.auxiliaryFan ?? '—'}%` : undefined,
-                  capabilities.chamberFan ? `Chamber ${status.chamberFan ?? '—'}%` : undefined,
-                ].filter((value) => value !== undefined).join(' · ')}
+                Aux{' '}
+                {status.auxiliaryFan === undefined ? '—' : `${Math.round(status.auxiliaryFan)}%`}
               </Label>
             )}
           </Section>
@@ -385,7 +389,9 @@ export default function DashboardScreen() {
             <Action
               title="Printer settings"
               secondary
-              onPress={() => router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })}
+              onPress={() =>
+                router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })
+              }
             />
             {error && <Notice error>{error}</Notice>}
             {state.notificationError && <Notice error>{state.notificationError}</Notice>}
@@ -396,6 +402,7 @@ export default function DashboardScreen() {
               </Notice>
             )}
             <JobSummary status={status} />
+            <PrinterControls key={state.profile.id} />
             <DeviceReadings status={status} model={state.profile.model} />
             <FilamentSection status={status} />
             <Action

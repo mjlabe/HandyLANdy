@@ -4,11 +4,28 @@ import { normalizeReport } from '../src/printer/normalize';
 import { validateProfile } from '../src/printer/validation';
 import { createCameraAuth, JpegFrameParser, MAX_FRAME_BYTES } from '../src/printer/jpeg-parser';
 
-const profile = { name: 'Workshop', host: '192.168.1.20', serial: '01P00A123456789', model: 'P1S', cameraProtocol: 'jpeg' as const, trustSelfSigned: true };
+const profile = {
+  name: 'Workshop',
+  host: '192.168.1.20',
+  serial: '01P00A123456789',
+  model: 'P1S',
+  cameraProtocol: 'jpeg' as const,
+  trustSelfSigned: true,
+};
 
 test('partial reports preserve absent readings and accept zero values', () => {
-  const first = normalizeReport({}, JSON.stringify({ print: { nozzle_temper: 210, bed_temper: 60, mc_percent: 45, subtask_name: 'Bracket' } }), 10)!;
-  const next = normalizeReport(first, { print: { nozzle_temper: 0, mc_percent: 0, cooling_fan_speed: '0' } }, 20)!;
+  const first = normalizeReport(
+    {},
+    JSON.stringify({
+      print: { nozzle_temper: 210, bed_temper: 60, mc_percent: 45, subtask_name: 'Bracket' },
+    }),
+    10,
+  )!;
+  const next = normalizeReport(
+    first,
+    { print: { nozzle_temper: 0, mc_percent: 0, cooling_fan_speed: '0' } },
+    20,
+  )!;
   assert.equal(next.nozzleTemperature, 0);
   assert.equal(next.progress, 0);
   assert.equal(next.partFan, 0);
@@ -22,7 +39,15 @@ for (const model of ['A1', 'A1 Mini']) {
   test(`${model} ignores nonexistent chamber and auxiliary hardware`, () => {
     const status = normalizeReport(
       { chamberTemperature: 5, auxiliaryFan: 0, chamberFan: 0 },
-      { print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0', cooling_fan_speed: '0', nozzle_temper: 0 } },
+      {
+        print: {
+          chamber_temper: 5,
+          big_fan1_speed: '0',
+          big_fan2_speed: '0',
+          cooling_fan_speed: '0',
+          nozzle_temper: 0,
+        },
+      },
       20,
       model,
     )!;
@@ -32,22 +57,45 @@ for (const model of ['A1', 'A1 Mini']) {
     assert.equal(status.partFan, 0);
     assert.equal(status.nozzleTemperature, 0);
     assert.equal(status.lastReportAt, 20);
-    assert.equal(normalizeReport({}, { print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0' } }, 30, model), null);
+    assert.equal(
+      normalizeReport(
+        {},
+        { print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0' } },
+        30,
+        model,
+      ),
+      null,
+    );
   });
 }
 
 test('enclosed printer reports retain chamber and auxiliary readings', () => {
-  const status = normalizeReport({}, { print: { chamber_temper: 35, big_fan1_speed: '15', big_fan2_speed: '0' } }, 20, 'X1 Carbon')!;
+  const status = normalizeReport(
+    {},
+    { print: { chamber_temper: 35, big_fan1_speed: '15', big_fan2_speed: '0' } },
+    20,
+    'X1 Carbon',
+  )!;
   assert.equal(status.chamberTemperature, 35);
   assert.equal(status.auxiliaryFan, 100);
   assert.equal(status.chamberFan, 0);
 });
 
 test('notification fields preserve zero errors, clear resolved HMS, and ignore informational HMS', () => {
-  const status = normalizeReport({}, { print: {
-    subtask_id: '42', print_error: 123,
-    hms: [{ attr: 0x03001800, code: 0x00010003 }, { attr: 1, code: 0x00040001 }],
-  } }, 10)!;
+  const status = normalizeReport(
+    {},
+    {
+      print: {
+        subtask_id: '42',
+        print_error: 123,
+        hms: [
+          { attr: 0x03001800, code: 0x00010003 },
+          { attr: 1, code: 0x00040001 },
+        ],
+      },
+    },
+    10,
+  )!;
   assert.equal(status.jobId, '42');
   assert.equal(status.printError, 123);
   assert.deepEqual(status.hmsErrors, ['0300180000010003']);
@@ -57,23 +105,94 @@ test('notification fields preserve zero errors, clear resolved HMS, and ignore i
   const cleared = normalizeReport(partial, { print: { print_error: 0, hms: [] } }, 30)!;
   assert.equal(cleared.printError, 0);
   assert.deepEqual(cleared.hmsErrors, []);
-  const malformed = normalizeReport(status, { print: { hms: [{ attr: 1, code: false }], mc_percent: 60 } }, 40)!;
+  const malformed = normalizeReport(
+    status,
+    { print: { hms: [{ attr: 1, code: false }], mc_percent: 60 } },
+    40,
+  )!;
   assert.deepEqual(malformed.hmsErrors, status.hmsErrors);
   assert.equal(normalizeReport(status, { print: { hms: [null], print_error: 1.5 } }, 50), null);
 });
 
+test('light reports preserve false and partial updates without inventing an unknown state', () => {
+  const off = normalizeReport(
+    {},
+    { print: { lights_report: [{ node: 'chamber_light', mode: 'off' }] } },
+    10,
+  )!;
+  assert.equal(off.lightOn, false);
+  const partial = normalizeReport(off, { print: { mc_percent: 50 } }, 20)!;
+  assert.equal(partial.lightOn, false);
+  assert.equal(
+    normalizeReport(
+      off,
+      {
+        print: {
+          lights_report: [
+            null,
+            { node: 'other', mode: 'on' },
+            { node: 'chamber_light', mode: 'unknown' },
+          ],
+        },
+      },
+      30,
+    ),
+    null,
+  );
+  assert.equal(
+    normalizeReport(off, { print: { lights_report: [{ node: 'chamber_light', mode: 'on' }] } }, 40)
+      ?.lightOn,
+    true,
+  );
+});
+
 test('nested AMS deltas merge units and trays by identity', () => {
-  const first = normalizeReport({}, { print: { ams: { ams: [{ id: '0', humidity: '3', temp: 25, tray: [{ id: '0', tray_type: 'PLA', tray_color: 'FF0000FF', remain: 90 }, { id: '1', tray_type: 'PETG' }] }, { id: '1', tray: [{ id: '0', tray_type: 'ABS' }] }] } } })!;
-  const next = normalizeReport(first, { print: { ams: { ams: [{ id: '0', humidity: '0', tray: [{ id: '0', remain: 0 }] }] } } })!;
+  const first = normalizeReport(
+    {},
+    {
+      print: {
+        ams: {
+          ams: [
+            {
+              id: '0',
+              humidity: '3',
+              temp: 25,
+              tray: [
+                { id: '0', tray_type: 'PLA', tray_color: 'FF0000FF', remain: 90 },
+                { id: '1', tray_type: 'PETG' },
+              ],
+            },
+            { id: '1', tray: [{ id: '0', tray_type: 'ABS' }] },
+          ],
+        },
+      },
+    },
+  )!;
+  const next = normalizeReport(first, {
+    print: { ams: { ams: [{ id: '0', humidity: '0', tray: [{ id: '0', remain: 0 }] }] } },
+  })!;
   assert.equal(next.ams?.[0].humidity, 0);
   assert.equal(next.ams?.[0].temperature, 25);
-  assert.deepEqual(next.ams?.[0].trays[0], { id: '0', material: 'PLA', color: '#FF0000', remaining: 0 });
+  assert.deepEqual(next.ams?.[0].trays[0], {
+    id: '0',
+    material: 'PLA',
+    color: '#FF0000',
+    remaining: 0,
+  });
   assert.equal(next.ams?.[0].trays[1].material, 'PETG');
   assert.equal(next.ams?.[1].trays[0].material, 'ABS');
 });
 
 test('malformed reports do not fabricate fresh readings', () => {
-  for (const payload of ['{', 'null', '[]', '{}', { print: null }, { print: { mc_percent: false } }, { print: { mc_percent: 'NaN' } }]) {
+  for (const payload of [
+    '{',
+    'null',
+    '[]',
+    '{}',
+    { print: null },
+    { print: { mc_percent: false } },
+    { print: { mc_percent: 'NaN' } },
+  ]) {
     assert.equal(normalizeReport({ progress: 50 }, payload), null);
   }
   assert.equal(normalizeReport({}, { print: { mc_percent: 101 } }), null);

@@ -16,5 +16,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
-      - run: npm run check
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check formatting, types, lint, and behavior
+        run: make check

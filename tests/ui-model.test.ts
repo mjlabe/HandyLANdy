@@ -22,5 +22,8 @@ test('builds a credential-escaped RTSPS source with per-printer certificate choi
   assert.equal(source.uri, 'rtsps://bblp:A%40%3A%2F%20%23%3F%25@192.168.1.42:322/streaming/live/1');
   assert.equal(source.acceptInvalidCertificates, false);
   assert.ok(source.initOptions.includes('--rtsp-tcp'));
-  assert.equal(createRtspsSource('printer.local', '12345678', true).acceptInvalidCertificates, true);
+  assert.equal(
+    createRtspsSource('printer.local', '12345678', true).acceptInvalidCertificates,
+    true,
+  );
 });

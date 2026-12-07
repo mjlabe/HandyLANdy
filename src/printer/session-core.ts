@@ -1,7 +1,22 @@
 import { normalizeReport } from './normalize';
 import { validateProfile } from './validation';
 import { connectionError } from './connection-error';
-import type { PrinterProfile, PrinterSession, SessionSnapshot } from './types';
+import type {
+  PrinterCommand,
+  PrinterProfile,
+  PrinterSession,
+  PrinterStatus,
+  SessionSnapshot,
+} from './types';
+import {
+  commandConfirmed,
+  commandPayload,
+  commandProblem,
+  commandRejected,
+  printChanged,
+  PrinterCommandError,
+} from './commands';
+import { isStatusStale } from '../utils/format';
 
 export interface TransportEvents {
   connected(): void;
@@ -39,6 +54,36 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
   let profile: PrinterProfile | undefined;
   let accessCode = '';
   let retries = 0;
+  let sequence = 2;
+  let reports = 0;
+  let pendingCommand:
+    | {
+        command: PrinterCommand;
+        sequenceId: string;
+        baseline: PrinterStatus;
+        reportsAtSend: number;
+        written: boolean;
+        timer: unknown;
+        resolve(): void;
+        reject(error: PrinterCommandError): void;
+      }
+    | undefined;
+  const finishCommand = (error?: PrinterCommandError) => {
+    const pending = pendingCommand;
+    if (!pending) return;
+    pendingCommand = undefined;
+    clearTimer(pending.timer);
+    if (error) pending.reject(error);
+    else pending.resolve();
+  };
+  const confirmCommand = () => {
+    if (
+      pendingCommand?.written &&
+      reports > pendingCommand.reportsAtSend &&
+      commandConfirmed(pendingCommand.command, snapshot.status)
+    )
+      finishCommand();
+  };
   const emit = (next: SessionSnapshot) => {
     snapshot = next;
     for (const listener of listeners) listener(snapshot);
@@ -48,6 +93,7 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
     timer = undefined;
   };
   const dispose = () => {
+    finishCommand(new PrinterCommandError('cancelled'));
     generation++;
     cancelTimer();
     const old = transport;
@@ -103,7 +149,8 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
               return;
             }
             phase = 'status';
-            emit({ ...snapshot, connection: 'connected', error: undefined });
+            // Reports from the previous transport cannot authorize controls on this one.
+            emit({ connection: 'connected', status: {}, error: undefined });
             const callback = (error?: Error) => {
               if (error) fail(connectionError(error).message, current);
             };
@@ -122,6 +169,12 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
         },
         message(topic, payload) {
           if (generation !== current || topic !== reportTopic) return;
+          if (
+            pendingCommand &&
+            commandRejected(payload, pendingCommand.command, pendingCommand.sequenceId)
+          ) {
+            finishCommand(new PrinterCommandError('rejected'));
+          }
           const status = normalizeReport(
             snapshot.status,
             payload,
@@ -129,9 +182,18 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
             profile?.model,
           );
           if (!status) return;
+          reports++;
+          if (
+            pendingCommand &&
+            pendingCommand.command.type !== 'light' &&
+            printChanged(pendingCommand.baseline, status)
+          ) {
+            finishCommand(new PrinterCommandError('changed'));
+          }
           cancelTimer();
           retries = 0;
           emit({ ...snapshot, status });
+          confirmCommand();
         },
         closed() {
           fail('MQTT connection closed. Reconnect to resume monitoring.', current);
@@ -145,6 +207,50 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
     }
   };
   return {
+    async execute(command) {
+      if (!profile || !transport || snapshot.connection !== 'connected')
+        throw new PrinterCommandError('disconnected');
+      if (isStatusStale(snapshot.status.lastReportAt, dependencies.now?.() ?? Date.now()))
+        throw new PrinterCommandError('stale');
+      if (pendingCommand) throw new PrinterCommandError('busy');
+      const problem = commandProblem(command, snapshot.status);
+      if (problem) throw new PrinterCommandError(problem);
+      const current = generation;
+      const sequenceId = String(++sequence);
+      return new Promise<void>((resolve, reject) => {
+        const pending = {
+          command,
+          sequenceId,
+          baseline: snapshot.status,
+          reportsAtSend: reports,
+          written: false,
+          timer: undefined as unknown,
+          resolve,
+          reject,
+        };
+        pendingCommand = pending;
+        pending.timer = setTimer(() => {
+          if (pendingCommand === pending) finishCommand(new PrinterCommandError('timeout'));
+        }, 12_000);
+        try {
+          transport!.publish(
+            `device/${profile!.serial}/request`,
+            JSON.stringify(commandPayload(command, sequenceId)),
+            (error) => {
+              if (generation !== current || pendingCommand !== pending) return;
+              if (error) {
+                finishCommand(new PrinterCommandError('send'));
+                return;
+              }
+              pending.written = true;
+              confirmCommand();
+            },
+          );
+        } catch {
+          finishCommand(new PrinterCommandError('send'));
+        }
+      });
+    },
     start(nextProfile, nextCode) {
       dispose();
       profile = undefined;
