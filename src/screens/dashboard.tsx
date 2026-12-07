@@ -178,7 +178,7 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
   );
   return (
     <View style={{ gap: spacing.sm }}>
-      <Label variant="heading">Device Status</Label>
+      {/* <Label variant="heading">Device Status</Label> */}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Section style={{ flex: 1.1, padding: 12, gap: 12 }}>
           <Label variant="label" style={{ color: theme.muted }}>
@@ -307,7 +307,7 @@ function FilamentSection({ status }: { status: PrinterStatus }) {
   const theme = useTheme();
   return (
     <View style={{ gap: spacing.sm }}>
-      <Label variant="heading">Filament</Label>
+      {/* <Label variant="heading">Filament</Label> */}
       {status.ams?.length ? (
         status.ams.map((unit) => (
           <Section key={unit.id} style={{ padding: 12, gap: spacing.md }}>
