@@ -42,6 +42,29 @@ test('stores only canonical nonsecret profile fields in metadata and uses creden
   assert.match([...secrets.values.keys()][0], /^[A-Za-z0-9._-]+$/);
 });
 
+test('notification settings survive storage and scope locked-device credential access to opted-in printers', async () => {
+  const metadata = new MemoryStore();
+  const secrets = new MemoryStore();
+  const access: boolean[] = [];
+  const repository = createProfileRepository(metadata, {
+    getItem: key => secrets.getItem(key),
+    removeItem: key => secrets.removeItem(key),
+    async setItem(key, value, background = false) {
+      access.push(background);
+      await secrets.setItem(key, value);
+    },
+  });
+  const notifications = { enabled: true, completed: true, issues: true, progressPercent: 75, intervalMinutes: 60 };
+  await repository.save({ ...profile, notifications }, 'secret');
+  assert.deepEqual((await repository.load())[0].notifications, notifications);
+  assert.equal(access.at(-1), true);
+  metadata.failNextSet = true;
+  await assert.rejects(repository.save({ ...profile, notifications: { ...notifications, enabled: false } }, 'secret'));
+  assert.equal(access.at(-1), true, 'rollback restores the previous credential accessibility');
+  await repository.save({ ...profile, notifications: { ...notifications, enabled: false } }, 'secret');
+  assert.equal(access.at(-1), false);
+});
+
 test('restores the previous credential and profile when metadata save fails', async () => {
   const { metadata, repository } = setup();
   await repository.save(profile, 'old-secret');

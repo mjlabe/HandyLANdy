@@ -2,7 +2,11 @@
 
 A React Native app for monitoring Bambu Lab printers over a local network. Built with Expo SDK 58 and TypeScript, with iOS as the first target.
 
-View job progress, temperatures, fans, AMS data, and the camera for a saved printer. Connections run in the foreground. Cloud accounts, printer controls, print uploads, and background notifications are outside the current scope.
+View job progress, temperatures, fans, AMS data, and the camera for a saved printer. Live connections run in the foreground. Optional local notifications use short, best-effort background status checks. Cloud accounts, printer controls, and print uploads are outside the current scope.
+
+In **Printer settings**, enable completion, issue, or progress notifications for each printer. Background checks are optional, use Wi-Fi only, and request an interval from 5–60 minutes (60 by default). The OS may delay checks for hours; Android schedules at least 15 minutes apart. iOS stops background checks when you swipe the app closed, until you reopen it. These are periodic checks, so prints or issues entirely between checks can be missed. Completion alerts require a previously observed active print.
+
+Checks make at most three short connection attempts, then pause that printer until a successful foreground report or **Resume background checks**. Another Wi-Fi network is not assumed to be your home network. No camera runs in the background. An opted-in printer’s access code remains in SecureStore and is available while locked after the first unlock following a restart; disabling background checks restores unlock-only access. No push server or cloud account is needed. Rebuild the native app after installing notification/background dependencies; actual iOS background scheduling must be tested on a physical device.
 
 ## Development
 

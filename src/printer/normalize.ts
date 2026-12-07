@@ -1,4 +1,5 @@
 import type { AmsUnit, FilamentTray, PrinterStatus } from './types';
+import { printerCapabilities } from './capabilities';
 
 type Dict = Record<string, unknown>;
 function object(value: unknown): value is Dict { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -12,7 +13,7 @@ function id(value: unknown): string | undefined {
 }
 
 /** Apply only recognized, valid report fields; absent values retain prior readings. */
-export function normalizeReport(previous: PrinterStatus, payload: unknown, now = Date.now()): PrinterStatus | null {
+export function normalizeReport(previous: PrinterStatus, payload: unknown, now = Date.now(), model?: string): PrinterStatus | null {
   let report = payload;
   if (typeof payload === 'string') {
     if (payload.length > 1024 * 1024) return null;
@@ -21,6 +22,10 @@ export function normalizeReport(previous: PrinterStatus, payload: unknown, now =
   if (!object(report) || !object(report.print)) return null;
   const print = report.print;
   const next: PrinterStatus = { ...previous };
+  const capabilities = printerCapabilities(model);
+  if (!capabilities.chamberTemperature) delete next.chamberTemperature;
+  if (!capabilities.auxiliaryFan) delete next.auxiliaryFan;
+  if (!capabilities.chamberFan) delete next.chamberFan;
   let changed = false;
   const numeric: [string, keyof PrinterStatus, number][] = [
     ['mc_percent', 'progress', 100], ['mc_remaining_time', 'remainingMinutes', 100000],
@@ -28,15 +33,45 @@ export function normalizeReport(previous: PrinterStatus, payload: unknown, now =
     ['nozzle_temper', 'nozzleTemperature', 500], ['nozzle_target_temper', 'nozzleTarget', 500],
     ['bed_temper', 'bedTemperature', 200], ['bed_target_temper', 'bedTarget', 200],
     ['chamber_temper', 'chamberTemperature', 200],
+    ['print_error', 'printError', 0xffffffff],
   ];
   for (const [field, target, max] of numeric) {
+    if (target === 'chamberTemperature' && !capabilities.chamberTemperature) continue;
     const value = number(print[field], max);
+    if (target === 'printError' && !Number.isInteger(value)) continue;
     if (value !== undefined) { Object.assign(next, { [target]: value }); changed = true; }
   }
   for (const [field, target] of [['subtask_name', 'jobName'], ['gcode_state', 'state']] as const) {
     if (typeof print[field] === 'string' && print[field].length <= 1024) { next[target] = print[field]; changed = true; }
   }
+  for (const field of ['subtask_id', 'task_id']) {
+    const value = print[field];
+    if ((typeof value === 'string' || typeof value === 'number') && String(value).length <= 128 && String(value) !== '0' && String(value).trim()) {
+      next.jobId = String(value);
+      changed = true;
+      break;
+    }
+  }
+  if (Array.isArray(print.hms)) {
+    const errors: string[] = [];
+    let valid = print.hms.length <= 64;
+    for (const raw of print.hms.slice(0, 64)) {
+      if (!object(raw)) { valid = false; break; }
+      const attr = number(raw.attr, 0xffffffff);
+      const code = number(raw.code, 0xffffffff);
+      if (attr === undefined || code === undefined || !Number.isInteger(attr) || !Number.isInteger(code)) { valid = false; break; }
+      const severity = Math.floor(code / 0x10000);
+      if (severity >= 1 && severity <= 3) errors.push(`${attr.toString(16).padStart(8, '0')}${code.toString(16).padStart(8, '0')}`.toUpperCase());
+    }
+    // An explicitly empty list clears resolved issues; missing HMS retains the previous list.
+    if (valid) {
+      next.hmsErrors = [...new Set(errors)].sort();
+      changed = true;
+    }
+  }
   for (const [field, target] of [['cooling_fan_speed', 'partFan'], ['big_fan1_speed', 'auxiliaryFan'], ['big_fan2_speed', 'chamberFan']] as const) {
+    if (target === 'auxiliaryFan' && !capabilities.auxiliaryFan) continue;
+    if (target === 'chamberFan' && !capabilities.chamberFan) continue;
     const value = number(print[field], 15);
     if (value !== undefined) { next[target] = Math.round(value / 15 * 100); changed = true; }
   }

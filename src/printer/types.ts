@@ -1,5 +1,13 @@
 export type CameraProtocol = 'rtsps' | 'jpeg';
 
+export interface NotificationPreferences {
+  enabled: boolean;
+  completed: boolean;
+  issues: boolean;
+  progressPercent?: number;
+  intervalMinutes?: number;
+}
+
 export interface PrinterProfile {
   id: string;
   name: string;
@@ -8,6 +16,7 @@ export interface PrinterProfile {
   model: string;
   cameraProtocol: CameraProtocol;
   trustSelfSigned: boolean;
+  notifications?: NotificationPreferences;
 }
 
 export interface FilamentTray {
@@ -27,6 +36,9 @@ export interface AmsUnit {
 export interface PrinterStatus {
   lastReportAt?: number;
   jobName?: string;
+  jobId?: string;
+  printError?: number;
+  hmsErrors?: string[];
   state?: string;
   progress?: number;
   remainingMinutes?: number;

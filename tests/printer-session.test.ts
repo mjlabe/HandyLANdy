@@ -99,6 +99,28 @@ test('session requests pushall and version only after subscription acknowledgeme
   h.session.stop();
 });
 
+test('A1 sessions filter unsupported sensors while retaining part cooling reports', () => {
+  const h = harness();
+  h.session.start({ ...profile, model: 'A1' }, '12345678');
+  const c = h.connections[0];
+  c.events.connected();
+  c.ack?.();
+  c.events.message('device/SERIAL001/report', JSON.stringify({
+    print: { chamber_temper: 5, big_fan1_speed: '0', big_fan2_speed: '0' },
+  }));
+  assert.deepEqual(h.snapshot().status, {});
+  c.events.message('device/SERIAL001/report', JSON.stringify({
+    print: { nozzle_temper: 210, cooling_fan_speed: '7', chamber_temper: 5 },
+  }));
+  assert.equal(h.snapshot().status.nozzleTemperature, 210);
+  assert.equal(h.snapshot().status.partFan, 47);
+  assert.equal(h.snapshot().status.chamberTemperature, undefined);
+  h.advance(15_000);
+  assert.equal(h.snapshot().connection, 'connected');
+  assert.equal(h.connections.length, 1);
+  h.session.stop();
+});
+
 test('switching printers isolates late messages, subscription callbacks and reconnects', () => {
   const h = harness();
   h.session.start(profile, '12345678');

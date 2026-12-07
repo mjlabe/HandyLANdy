@@ -47,7 +47,9 @@
         }
       ],
       "react-native-vlc-media-player",
-      "expo-font"
+      "expo-font",
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true

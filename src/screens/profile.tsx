@@ -119,6 +119,7 @@ export default function ProfileScreen() {
   async function save() {
     const profile = {
       ...draft,
+      ...(existing?.notifications ? { notifications: existing.notifications } : {}),
       name: draft.name.trim(),
       host: draft.host.trim(),
       serial: draft.serial.trim(),

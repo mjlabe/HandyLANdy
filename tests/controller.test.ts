@@ -190,6 +190,19 @@ test('successful save updates profiles and selection without a redundant storage
   h.controller.dispose();
 });
 
+test('saving notification settings preserves selection and a manual disconnect', async () => {
+  const h = harness();
+  await h.controller.start();
+  h.controller.disconnect();
+  const notifications = { enabled: true, completed: true, issues: true, intervalMinutes: 60 };
+  await h.controller.saveProfile({ ...two, notifications }, 'secret', { select: false });
+  const snapshot = h.controller.getSnapshot();
+  assert.equal(snapshot.profile?.id, one.id);
+  assert.equal(snapshot.enabled, false);
+  assert.deepEqual(snapshot.profiles.find(profile => profile.id === two.id)?.notifications, notifications);
+  h.controller.dispose();
+});
+
 test('successful removal stops the deleted active printer without a redundant storage reload', async () => {
   const h = harness(); await h.controller.start();
   h.reads[0].pending.resolve('secret'); await flush();

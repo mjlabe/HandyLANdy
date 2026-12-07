@@ -1,4 +1,5 @@
 import type { PrinterProfile } from '../printer/types';
+import { notificationPreferences } from '../notifications/preferences';
 
 export interface KeyValueStore {
   getItem(key: string): Promise<string | null>;
@@ -11,6 +12,10 @@ export interface ProfileRepository {
   save(profile: PrinterProfile, accessCode: string): Promise<void>;
   remove(id: string): Promise<void>;
   getAccessCode(id: string): Promise<string | null>;
+}
+
+interface CredentialStore extends KeyValueStore {
+  setItem(key: string, value: string, backgroundAccessible?: boolean): Promise<void>;
 }
 
 export class ProfileStorageError extends Error {
@@ -49,6 +54,7 @@ function canonicalProfile(value: unknown): PrinterProfile {
   return {
     id: item.id, name: item.name, host: item.host, serial: item.serial, model: item.model,
     cameraProtocol: item.cameraProtocol, trustSelfSigned: item.trustSelfSigned,
+    ...(item.notifications === undefined ? {} : { notifications: notificationPreferences(item.notifications) }),
   };
 }
 
@@ -78,7 +84,7 @@ function credentialKey(id: string): string {
  * Stores cannot share a transaction: rollback handles rejected writes (including ones
  * that changed data), but OS termination and persistent rollback failures need recovery.
  */
-export function createProfileRepository(metadataStore: KeyValueStore, secretStore: KeyValueStore): ProfileRepository {
+export function createProfileRepository(metadataStore: KeyValueStore, secretStore: CredentialStore): ProfileRepository {
   let pending: Promise<unknown> = Promise.resolve();
   function serialized<T>(operation: () => Promise<T>): Promise<T> {
     const result = pending.then(operation);
@@ -105,9 +111,9 @@ export function createProfileRepository(metadataStore: KeyValueStore, secretStor
     }
   }
 
-  async function restore(store: KeyValueStore, key: string, previous: string | null) {
+  async function restore(store: CredentialStore, key: string, previous: string | null, backgroundAccessible = false) {
     if (previous === null) await store.removeItem(key);
-    else await store.setItem(key, previous);
+    else await store.setItem(key, previous, backgroundAccessible);
   }
 
   async function mutate(id: string, operation: 'save' | 'remove', profile?: PrinterProfile, accessCode?: string) {
@@ -121,13 +127,14 @@ export function createProfileRepository(metadataStore: KeyValueStore, secretStor
         : [...profiles, profile!];
     let metadataAttempted = false;
     try {
-      if (operation === 'save') await secretStore.setItem(key, accessCode!);
+      if (operation === 'save') await secretStore.setItem(key, accessCode!, profile?.notifications?.enabled === true && profile.notifications.intervalMinutes !== undefined);
       else await secretStore.removeItem(key);
       metadataAttempted = true;
       await metadataStore.setItem(METADATA_KEY, JSON.stringify(nextProfiles));
     } catch {
       // Attempt both restores even if one fails; never expose storage-provider text.
-      const recovery = [restore(secretStore, key, previousSecret)];
+      const previousNotifications = profiles.find(item => item.id === id)?.notifications;
+      const recovery = [restore(secretStore, key, previousSecret, previousNotifications?.enabled === true && previousNotifications.intervalMinutes !== undefined)];
       if (metadataAttempted) recovery.push(restore(metadataStore, METADATA_KEY, raw));
       const results = await Promise.allSettled(recovery);
       if (results.some(result => result.status === 'rejected')) {

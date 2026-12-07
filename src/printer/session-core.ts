@@ -126,6 +126,7 @@ export function createSessionCore(dependencies: SessionDependencies): PrinterSes
             snapshot.status,
             payload,
             dependencies.now?.() ?? Date.now(),
+            profile?.model,
           );
           if (!status) return;
           cancelTimer();

@@ -6,6 +6,7 @@ import { CameraPanel } from '@/components/camera-panel';
 import { Icon, IconButton } from '@/components/icon';
 import { PrinterArt } from '@/components/printer-art';
 import type { FilamentTray, PrinterStatus } from '@/printer/types';
+import { printerCapabilities } from '@/printer/capabilities';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 import { formatDuration, formatTemperature, isStatusStale } from '@/utils/format';
@@ -149,8 +150,9 @@ function JobSummary({ status }: { status: PrinterStatus }) {
   );
 }
 
-function DeviceReadings({ status }: { status: PrinterStatus }) {
+function DeviceReadings({ status, model }: { status: PrinterStatus; model: string }) {
   const theme = useTheme();
+  const capabilities = printerCapabilities(model);
   const reading = (label: string, value?: number, target?: number) => (
     <View style={{ gap: 3 }}>
       <Label variant="caption" style={{ color: theme.muted }}>
@@ -190,25 +192,32 @@ function DeviceReadings({ status }: { status: PrinterStatus }) {
           </View>
         </Section>
         <View style={{ flex: 1, gap: spacing.sm }}>
-          <Section style={{ flex: 1, padding: 12, gap: 6 }}>
-            <Label variant="label" style={{ color: theme.muted }}>
-              Chamber
-            </Label>
-            <Label variant="heading">{formatTemperature(status.chamberTemperature)}</Label>
-          </Section>
+          {capabilities.chamberTemperature && (
+            <Section style={{ flex: 1, padding: 12, gap: 6 }}>
+              <Label variant="label" style={{ color: theme.muted }}>
+                Chamber
+              </Label>
+              <Label variant="heading">{formatTemperature(status.chamberTemperature)}</Label>
+            </Section>
+          )}
           <Section style={{ flex: 1, padding: 12, gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Label variant="label" style={{ color: theme.muted }}>
-                Cooling
+                Part cooling
               </Label>
               <Icon name="fan" size={14} color={theme.muted} />
             </View>
             <Label variant="heading">
               {status.partFan === undefined ? '—' : `${Math.round(status.partFan)}%`}
             </Label>
-            <Label variant="caption" style={{ color: theme.muted }}>
-              Aux {status.auxiliaryFan ?? '—'}% · Chamber {status.chamberFan ?? '—'}%
-            </Label>
+            {(capabilities.auxiliaryFan || capabilities.chamberFan) && (
+              <Label variant="caption" style={{ color: theme.muted }}>
+                {[
+                  capabilities.auxiliaryFan ? `Aux ${status.auxiliaryFan ?? '—'}%` : undefined,
+                  capabilities.chamberFan ? `Chamber ${status.chamberFan ?? '—'}%` : undefined,
+                ].filter((value) => value !== undefined).join(' · ')}
+              </Label>
+            )}
           </Section>
         </View>
       </View>
@@ -373,7 +382,13 @@ export default function DashboardScreen() {
         ) : (
           <>
             <CameraPanel />
+            <Action
+              title="Printer settings"
+              secondary
+              onPress={() => router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })}
+            />
             {error && <Notice error>{error}</Notice>}
+            {state.notificationError && <Notice error>{state.notificationError}</Notice>}
             {stale && status.lastReportAt !== undefined && (
               <Notice>
                 Last report {Math.floor((state.now - status.lastReportAt) / 1000)} seconds ago.
@@ -381,7 +396,7 @@ export default function DashboardScreen() {
               </Notice>
             )}
             <JobSummary status={status} />
-            <DeviceReadings status={status} />
+            <DeviceReadings status={status} model={state.profile.model} />
             <FilamentSection status={status} />
             <Action
               title={
@@ -398,9 +413,6 @@ export default function DashboardScreen() {
                   : state.reconnect
               }
             />
-            <Label variant="caption" style={{ color: theme.muted, textAlign: 'center' }}>
-              Direct LAN · Foreground monitoring
-            </Label>
           </>
         )}
       </ScrollView>

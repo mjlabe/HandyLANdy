@@ -6,7 +6,7 @@ interface PrinterActions {
   select(id: string): void;
   reconnect(): void;
   disconnect(): void;
-  saveProfile(profile: PrinterProfile, accessCode: string): Promise<void>;
+  saveProfile(profile: PrinterProfile, accessCode: string, options?: { select?: boolean }): Promise<void>;
   removeProfile(id: string): Promise<void>;
 }
 export interface PrinterState extends PrinterActions {
@@ -15,6 +15,7 @@ export interface PrinterState extends PrinterActions {
   now: number;
   loading: boolean;
   loadError?: string;
+  notificationError?: string;
   accessCode?: string;
   foreground: boolean;
   enabled: boolean;
@@ -133,11 +134,12 @@ export function createPrinterController({ repository, createSession, now = Date.
     select(id) { if (data.profiles.some((item) => item.id === id)) reconfigure({ selectedId: id, enabled: true }); },
     reconnect() { reconfigure({ enabled: true }); },
     disconnect() { reconfigure({ enabled: false }); },
-    async saveProfile(profile, accessCode) {
+    async saveProfile(profile, accessCode, options) {
       const expectedLifecycle = lifecycle;
       const savedProfile: PrinterProfile = {
         id: profile.id, name: profile.name, host: profile.host, serial: profile.serial,
         model: profile.model, cameraProtocol: profile.cameraProtocol, trustSelfSigned: profile.trustSelfSigned,
+        ...(profile.notifications ? { notifications: { ...profile.notifications } } : {}),
       };
       await serialize(async () => {
         if (!active || lifecycle !== expectedLifecycle) return;
@@ -148,7 +150,7 @@ export function createPrinterController({ repository, createSession, now = Date.
         const profiles = data.profiles.some((item) => item.id === savedProfile.id)
           ? data.profiles.map((item) => item.id === savedProfile.id ? savedProfile : item)
           : [...data.profiles, savedProfile];
-        reconfigure({ profiles, selectedId: savedProfile.id, enabled: true, loading: false, loadError: undefined });
+        reconfigure({ profiles, selectedId: options?.select === false ? data.selectedId : savedProfile.id, enabled: options?.select === false ? data.enabled : true, loading: false, loadError: undefined });
       });
     },
     async removeProfile(id) {
