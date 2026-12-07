@@ -10,6 +10,9 @@
     "ios": {
       "bundleIdentifier": "org.handylandy.app",
       "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "HandyLANdy connects to your Bambu printer on your local network for status and camera monitoring."
       }
