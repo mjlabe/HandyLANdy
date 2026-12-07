@@ -13,6 +13,10 @@ import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 import { formatDuration, formatTemperature, isStatusStale } from '@/utils/format';
 
+const PreviewPanel = __DEV__
+  ? (require('@/dev/preview-panel') as typeof import('@/dev/preview-panel')).PreviewPanel
+  : undefined;
+
 function DeviceHeader() {
   const state = usePrinters();
   const theme = useTheme();
@@ -20,13 +24,15 @@ function DeviceHeader() {
   const online = connection === 'connected' && !isStatusStale(status.lastReportAt, state.now);
   const description = !state.profile
     ? 'Direct LAN monitoring'
-    : !state.foreground
-      ? 'Paused in background'
-      : online
-        ? 'Online · LAN'
-        : connection === 'connected'
-          ? 'Waiting for status'
-          : connection;
+    : __DEV__ && state.preview
+      ? 'Simulated · no printer connection'
+      : !state.foreground
+        ? 'Paused in background'
+        : online
+          ? 'Online · LAN'
+          : connection === 'connected'
+            ? 'Waiting for status'
+            : connection;
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: theme.surface }}>
       <View
@@ -160,8 +166,22 @@ function JobSummary({ status }: { status: PrinterStatus }) {
 function DeviceReadings({ status, model }: { status: PrinterStatus; model: string }) {
   const theme = useTheme();
   const capabilities = printerCapabilities(model);
+  const hasEnclosureReadings =
+    capabilities.chamberTemperature || capabilities.chamberFan || capabilities.auxiliaryFan;
+  const fanLabel = (label: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <Icon name="fan" size={11} color={theme.muted} />
+      <Label variant="caption" style={{ color: theme.muted }}>
+        {label}
+      </Label>
+    </View>
+  );
+  const fanValue = (value?: number) => (value === undefined ? '—' : `${Math.round(value)}%`);
+  const divider = () => (
+    <View style={{ width: 1, height: 46, alignSelf: 'center', backgroundColor: theme.line }} />
+  );
   const reading = (label: string, value?: number, target?: number) => (
-    <View style={{ gap: 3 }}>
+    <View style={{ flex: 1, gap: 3 }}>
       <Label variant="caption" style={{ color: theme.muted }}>
         {label}
       </Label>
@@ -172,65 +192,64 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
         </Label>
       </Label>
       <Label variant="caption" style={{ color: theme.muted }}>
-        /{target === undefined ? '—' : Math.round(target)}°C
+        / {target === undefined ? '—' : Math.round(target)}°C
       </Label>
     </View>
   );
   return (
-    <View style={{ gap: spacing.sm }}>
-      {/* <Label variant="heading">Device Status</Label> */}
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Section style={{ flex: 1.1, padding: 12, gap: 12 }}>
-          <Label variant="label" style={{ color: theme.muted }}>
-            Nozzle & heated bed
-          </Label>
-          <View
-            style={{
-              flex: 1,
-              minHeight: 105,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            {reading('Nozzle', status.nozzleTemperature, status.nozzleTarget)}
-            <View style={{ width: 1, height: 46, backgroundColor: theme.line }} />
-            {reading('Bed', status.bedTemperature, status.bedTarget)}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+      <Section
+        style={{
+          flexGrow: 2.4,
+          flexBasis: 216,
+          minHeight: 129,
+          padding: 12,
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: spacing.sm,
+          }}
+        >
+          {reading('Nozzle', status.nozzleTemperature, status.nozzleTarget)}
+          {divider()}
+          {reading('Bed', status.bedTemperature, status.bedTarget)}
+          {divider()}
+          <View style={{ flex: 1, gap: 3 }}>
+            {fanLabel('Part')}
+            <Label variant="title" style={{ fontVariant: ['tabular-nums'] }}>
+              {fanValue(status.partFan)}
+            </Label>
           </View>
-        </Section>
-        <View style={{ flex: 1, gap: spacing.sm }}>
+        </View>
+      </Section>
+      {hasEnclosureReadings && (
+        <Section style={{ flexGrow: 1, flexBasis: 96, padding: 12, gap: spacing.sm }}>
           {capabilities.chamberTemperature && (
-            <Section style={{ flex: 1, padding: 12, gap: 6 }}>
-              <Label variant="label" style={{ color: theme.muted }}>
+            <View style={{ gap: 3 }}>
+              <Label variant="caption" style={{ color: theme.muted }}>
                 Chamber
               </Label>
               <Label variant="heading">{formatTemperature(status.chamberTemperature)}</Label>
-              {capabilities.chamberFan && (
-                <Label variant="caption" style={{ color: theme.muted }}>
-                  Fan {status.chamberFan === undefined ? '—' : `${Math.round(status.chamberFan)}%`}
-                </Label>
-              )}
-            </Section>
-          )}
-          <Section style={{ flex: 1, padding: 12, gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Label variant="label" style={{ color: theme.muted }}>
-                Part cooling
-              </Label>
-              <Icon name="fan" size={14} color={theme.muted} />
             </View>
-            <Label variant="heading">
-              {status.partFan === undefined ? '—' : `${Math.round(status.partFan)}%`}
-            </Label>
-            {capabilities.auxiliaryFan && (
-              <Label variant="caption" style={{ color: theme.muted }}>
-                Aux{' '}
-                {status.auxiliaryFan === undefined ? '—' : `${Math.round(status.auxiliaryFan)}%`}
-              </Label>
-            )}
-          </Section>
-        </View>
-      </View>
+          )}
+          {capabilities.auxiliaryFan && (
+            <View style={{ gap: 3 }}>
+              {fanLabel('Aux')}
+              <Label variant="label">{fanValue(status.auxiliaryFan)}</Label>
+            </View>
+          )}
+          {capabilities.chamberFan && (
+            <View style={{ gap: 3 }}>
+              {fanLabel('Chamber')}
+              <Label variant="label">{fanValue(status.chamberFan)}</Label>
+            </View>
+          )}
+        </Section>
+      )}
     </View>
   );
 }
@@ -407,6 +426,9 @@ export default function DashboardScreen() {
           </>
         ) : (
           <>
+            {PreviewPanel && state.preview && (
+              <PreviewPanel controls={state.preview} onReset={state.reconnect} />
+            )}
             <CameraPanel key={`${state.profile.id}-${cameraAttempt}`} />
             {error && <Notice error>{error}</Notice>}
             {state.notificationError && <Notice error>{state.notificationError}</Notice>}

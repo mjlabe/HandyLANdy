@@ -6,12 +6,13 @@ import { usePrinters } from '@/state/printers';
 import { spacing, useTheme } from '@/theme';
 import { isStatusStale } from '@/utils/format';
 import { IconButton } from './icon';
-import { Label, Notice } from './ui';
+import { Notice } from './ui';
 
 export function PrinterControls() {
   const state = usePrinters();
   const theme = useTheme();
-  const [busy, setBusy] = useState(false);
+  const [pendingCommand, setPendingCommand] = useState<PrinterCommand['type']>();
+  const busy = pendingCommand !== undefined;
   const [failure, setFailure] = useState<string>();
   const pending = useRef(false);
   const confirming = useRef(false);
@@ -27,7 +28,7 @@ export function PrinterControls() {
   async function run(command: PrinterCommand, expectedTarget = target) {
     if (pending.current) return;
     pending.current = true;
-    setBusy(true);
+    setPendingCommand(command.type);
     setFailure(undefined);
     try {
       await state.execute(expectedTarget, command);
@@ -39,7 +40,7 @@ export function PrinterControls() {
       );
     } finally {
       pending.current = false;
-      setBusy(false);
+      setPendingCommand(undefined);
     }
   }
 
@@ -77,12 +78,13 @@ export function PrinterControls() {
   }
 
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <IconButton
           name={pauseCommand.type === 'resume' ? 'play' : 'pause'}
           label={pauseCommand.type === 'resume' ? 'Resume print' : 'Pause print'}
           testID="pause-resume-print"
+          loading={pendingCommand === 'pause' || pendingCommand === 'resume'}
           style={{ flex: 1, backgroundColor: theme.control }}
           disabled={busy || !ready || commandProblem(pauseCommand, status) !== undefined}
           onPress={() => {
@@ -93,6 +95,7 @@ export function PrinterControls() {
           name="stop"
           label="Stop print"
           testID="stop-print"
+          loading={pendingCommand === 'stop'}
           style={{ flex: 1, backgroundColor: theme.control }}
           destructive
           disabled={busy || !ready || commandProblem({ type: 'stop' }, status) !== undefined}
@@ -108,6 +111,7 @@ export function PrinterControls() {
                 : 'Turn light on'
           }
           testID="toggle-printer-light"
+          loading={pendingCommand === 'light'}
           style={{ flex: 1, backgroundColor: theme.control }}
           selected={status.lightOn}
           disabled={busy || !ready || status.lightOn === undefined}
@@ -116,11 +120,6 @@ export function PrinterControls() {
           }}
         />
       </View>
-      {busy && (
-        <Label variant="caption" style={{ color: theme.muted }}>
-          Waiting for printer confirmation…
-        </Label>
-      )}
       {ready && commandProblem(pauseCommand, status) === 'issue' && (
         <Notice>Resolve the reported printer issue before resuming.</Notice>
       )}

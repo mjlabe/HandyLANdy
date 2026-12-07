@@ -20,6 +20,11 @@ export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
   );
   const active = focused && state.foreground && state.enabled && !!state.accessCode && !paused;
   const profileId = state.profile?.id;
+  if (__DEV__ && state.preview) {
+    const { PreviewCamera } =
+      require('@/dev/preview-panel') as typeof import('@/dev/preview-panel');
+    return <PreviewCamera />;
+  }
   return (
     <CameraAttempt
       key={`${profileId}-${active}-${attempt}`}

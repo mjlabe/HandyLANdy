@@ -39,6 +39,8 @@ Build products are under `build/ios-simulator/Build/Products/` or `build/ios-dev
 
 Native projects and build outputs are generated and ignored. Update native configuration through `app.json` or config plugins, then rebuild. Build targets use non-destructive prebuilds; keep custom code out of `ios/` and `android/`, and do not run native builds concurrently in this checkout.
 
+For simulator UI testing without a printer, stop Metro and run `make start-preview`, then reload an installed Debug app. The dashboard labels all readings as simulated and lets you choose a two-second command confirmation or the real 12-second timeout. Pull to refresh or use **Reset simulated print** to restart the fixture. This mode uses an in-memory transport with no printer sockets, saved profiles, access-code reads, live camera, or notifications. It is disabled in Release/TestFlight builds even if the preview environment variable is set. Restart Metro with `make start` and reload to return to real printers.
+
 ## Connecting a printer
 
 1. Keep the phone and printer on a reachable local network. Enable LAN access and LAN liveview as required by the printer firmware, and grant iOS Local Network permission. Some firmware requires LAN Only or Developer Mode for third-party access.

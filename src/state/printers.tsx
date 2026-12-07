@@ -10,7 +10,8 @@ import {
 import { AppState } from 'react-native';
 import { createPrinterSession } from '@/printer/session';
 import { profileRepository } from '@/storage/repository';
-import { createPrinterController, type PrinterState } from './controller';
+import { createPrinterController } from './controller';
+import type { PreviewPrinterState } from '@/dev/printer-preview';
 import {
   cancelBackgroundChecks,
   forgetPrinterNotifications,
@@ -18,17 +19,24 @@ import {
   refreshBackgroundRegistration,
 } from '@/notifications/runtime';
 
-const PrinterContext = createContext<PrinterState | null>(null);
+const PrinterContext = createContext<PreviewPrinterState | null>(null);
 
 export function PrinterProvider({ children }: PropsWithChildren) {
-  const [controller] = useState(() =>
-    createPrinterController({
+  const previewEnabled = __DEV__ && process.env.EXPO_PUBLIC_PRINTER_PREVIEW === '1';
+  const [controller] = useState<ReturnType<typeof createPrinterController>>(() => {
+    const initialForeground = AppState.currentState === 'active' || AppState.currentState === null;
+    if (__DEV__ && previewEnabled) {
+      const { createPreviewController } =
+        require('@/dev/printer-preview') as typeof import('@/dev/printer-preview');
+      return createPreviewController({ development: true, initialForeground });
+    }
+    return createPrinterController({
       repository: profileRepository,
       createSession: createPrinterSession,
-      initialForeground: AppState.currentState === 'active' || AppState.currentState === null,
-    }),
-  );
-  const value = useSyncExternalStore(
+      initialForeground,
+    });
+  });
+  const value = useSyncExternalStore<PreviewPrinterState>(
     controller.subscribe,
     controller.getSnapshot,
     controller.getSnapshot,
@@ -36,6 +44,7 @@ export function PrinterProvider({ children }: PropsWithChildren) {
   const [notificationError, setNotificationError] = useState<string>();
   const previousIds = useRef<string[]>([]);
   useEffect(() => {
+    if (previewEnabled) cancelBackgroundChecks();
     void controller.start();
     controller.setForeground(AppState.currentState === 'active' || AppState.currentState === null);
     const subscription = AppState.addEventListener('change', (state) =>
@@ -47,8 +56,9 @@ export function PrinterProvider({ children }: PropsWithChildren) {
       clearInterval(timer);
       controller.dispose();
     };
-  }, [controller]);
+  }, [controller, previewEnabled]);
   useEffect(() => {
+    if (previewEnabled) return;
     if (value.loading || value.loadError) return;
     cancelBackgroundChecks();
     const removed = previousIds.current.filter(
@@ -63,8 +73,9 @@ export function PrinterProvider({ children }: PropsWithChildren) {
         'Printer alert settings could not be applied. Open printer settings and try again.',
       ),
     );
-  }, [value.profiles, value.loading, value.loadError]);
+  }, [value.profiles, value.loading, value.loadError, previewEnabled]);
   useEffect(() => {
+    if (previewEnabled) return;
     if (!value.foreground) return;
     cancelBackgroundChecks();
     const attempt = new AbortController();
@@ -78,7 +89,7 @@ export function PrinterProvider({ children }: PropsWithChildren) {
         );
     }
     return () => attempt.abort();
-  }, [value.foreground, value.profile, value.snapshot]);
+  }, [value.foreground, value.profile, value.snapshot, previewEnabled]);
   return <PrinterContext value={{ ...value, notificationError }}>{children}</PrinterContext>;
 }
 

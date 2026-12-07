@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, type ColorValue, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, type ColorValue, type ViewStyle } from 'react-native';
 import { radius, useTheme } from '@/theme';
 
 const symbols = {
@@ -53,6 +53,7 @@ export function IconButton({
   testID,
   inverse = false,
   disabled = false,
+  loading = false,
   destructive = false,
   selected,
   style,
@@ -63,17 +64,25 @@ export function IconButton({
   testID?: string;
   inverse?: boolean;
   disabled?: boolean;
+  loading?: boolean;
   destructive?: boolean;
   selected?: boolean;
   style?: ViewStyle;
 }) {
   const theme = useTheme();
+  const color = inverse
+    ? theme.onCamera
+    : destructive
+      ? theme.danger
+      : selected
+        ? theme.accent
+        : theme.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled, selected }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || loading, selected, busy: loading }}
+      disabled={disabled || loading}
       testID={testID}
       onPress={onPress}
       hitSlop={4}
@@ -83,24 +92,17 @@ export function IconButton({
           height: 44,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: disabled ? 0.3 : pressed ? 0.5 : 1,
+          opacity: loading ? 1 : disabled ? 0.3 : pressed ? 0.5 : 1,
           borderRadius: radius.sm,
         },
         style,
       ]}
     >
-      <Icon
-        name={name}
-        color={
-          inverse
-            ? theme.onCamera
-            : destructive
-              ? theme.danger
-              : selected
-                ? theme.accent
-                : theme.text
-        }
-      />
+      {loading ? (
+        <ActivityIndicator size="small" color={color} />
+      ) : (
+        <Icon name={name} color={color} />
+      )}
     </Pressable>
   );
 }

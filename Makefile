@@ -6,7 +6,7 @@ export DEVICE
 export CONFIGURATION
 export DEVELOPMENT_TEAM
 
-.PHONY: help setup start ios-sim ios-device build-ios-sim build-ios-device check test typecheck lint format format-check icons
+.PHONY: help setup start start-preview ios-sim ios-device build-ios-sim build-ios-device check test typecheck lint format format-check icons
 
 help: ## Show local development commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -16,6 +16,9 @@ setup: ## Check local iOS prerequisites and install locked npm dependencies
 
 start: ## Start Metro for a development build
 	npm run start
+
+start-preview: ## Start a development-only simulated printer (no hardware or saved changes)
+	EXPO_PUBLIC_PRINTER_PREVIEW=1 npm run start
 
 ios-sim: ## Build, install and run on an iOS simulator (optional SIMULATOR=name-or-UDID)
 	node scripts/ios.mjs run simulator
