@@ -31,6 +31,7 @@ export interface PrinterState extends PrinterActions {
   accessCode?: string;
   foreground: boolean;
   enabled: boolean;
+  refreshing: boolean;
   snapshot: SessionSnapshot;
 }
 interface ControllerDependencies {
@@ -48,6 +49,7 @@ interface ControllerData {
   accessCode?: string;
   foreground: boolean;
   enabled: boolean;
+  refreshing: boolean;
   snapshot: SessionSnapshot;
 }
 const disconnected = (): SessionSnapshot => ({ connection: 'disconnected', status: {} });
@@ -76,6 +78,7 @@ export function createPrinterController({
     loading: true,
     foreground: initialForeground,
     enabled: true,
+    refreshing: false,
     snapshot: disconnected(),
   };
   let snapshot: PrinterState;
@@ -88,6 +91,7 @@ export function createPrinterController({
     accessCode: data.accessCode,
     foreground: data.foreground,
     enabled: data.enabled,
+    refreshing: data.refreshing,
     snapshot: data.snapshot,
     controlEpoch: `${connection}:${printEpoch}`,
     ...actions,
@@ -116,6 +120,7 @@ export function createPrinterController({
     // One publication changes identity and removes every previous connection value.
     publish({
       ...patch,
+      refreshing: shouldConnect && patch.refreshing === true,
       accessCode: undefined,
       snapshot: shouldConnect ? { connection: 'connecting', status: {} } : disconnected(),
     });
@@ -132,6 +137,7 @@ export function createPrinterController({
               status: {},
               error: 'The saved access code is unavailable. Edit this printer and enter it again.',
             },
+            refreshing: false,
           });
           return;
         }
@@ -146,7 +152,13 @@ export function createPrinterController({
               (data.snapshot.connection === 'connected' && value.connection !== 'connected')
             )
               printEpoch++;
-            publish({ snapshot: value });
+            publish({
+              snapshot: value,
+              refreshing:
+                data.refreshing &&
+                (value.connection === 'connecting' ||
+                  (value.connection === 'connected' && value.status.lastReportAt === undefined)),
+            });
           });
           publish({ accessCode: code });
           if (!current()) return;
@@ -156,6 +168,7 @@ export function createPrinterController({
           if (!current()) return;
           cancelConnection();
           publish({
+            refreshing: false,
             accessCode: undefined,
             snapshot: {
               connection: 'failed',
@@ -169,6 +182,7 @@ export function createPrinterController({
       .catch(() => {
         if (current())
           publish({
+            refreshing: false,
             snapshot: {
               connection: 'failed',
               status: {},
@@ -229,7 +243,7 @@ export function createPrinterController({
         reconfigure({ selectedId: id, enabled: true });
     },
     reconnect() {
-      reconfigure({ enabled: true });
+      reconfigure({ enabled: true, refreshing: true });
     },
     disconnect() {
       reconfigure({ enabled: false });
@@ -312,7 +326,7 @@ export function createPrinterController({
       lifecycle++;
       loadGeneration++;
       cancelConnection();
-      publish({ accessCode: undefined, snapshot: disconnected() });
+      publish({ refreshing: false, accessCode: undefined, snapshot: disconnected() });
     },
     setForeground(foreground: boolean) {
       if (data.foreground !== foreground) reconfigure({ foreground, now: now() });

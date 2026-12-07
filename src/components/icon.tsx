@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, type ColorValue } from 'react-native';
-import { useTheme } from '@/theme';
+import { Pressable, type ColorValue, type ViewStyle } from 'react-native';
+import { radius, useTheme } from '@/theme';
 
 const symbols = {
   printer: { ios: 'printer', android: 'print', web: 'print' },
@@ -16,6 +16,9 @@ const symbols = {
   },
   pause: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
+  stop: { ios: 'stop.fill', android: 'stop', web: 'stop' },
+  light: { ios: 'lightbulb', android: 'lightbulb', web: 'lightbulb' },
+  lightOn: { ios: 'lightbulb.fill', android: 'lightbulb', web: 'lightbulb' },
   fan: { ios: 'fan', android: 'air', web: 'air' },
   filament: { ios: 'circle.circle', android: 'layers', web: 'layers' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
@@ -50,6 +53,9 @@ export function IconButton({
   testID,
   inverse = false,
   disabled = false,
+  destructive = false,
+  selected,
+  style,
 }: {
   name: IconName;
   label: string;
@@ -57,26 +63,44 @@ export function IconButton({
   testID?: string;
   inverse?: boolean;
   disabled?: boolean;
+  destructive?: boolean;
+  selected?: boolean;
+  style?: ViewStyle;
 }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       testID={testID}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.3 : pressed ? 0.5 : 1,
-      })}
+      style={({ pressed }) => [
+        {
+          width: 44,
+          height: 44,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: disabled ? 0.3 : pressed ? 0.5 : 1,
+          borderRadius: radius.sm,
+        },
+        style,
+      ]}
     >
-      <Icon name={name} color={inverse ? theme.onCamera : theme.text} />
+      <Icon
+        name={name}
+        color={
+          inverse
+            ? theme.onCamera
+            : destructive
+              ? theme.danger
+              : selected
+                ? theme.accent
+                : theme.text
+        }
+      />
     </Pressable>
   );
 }

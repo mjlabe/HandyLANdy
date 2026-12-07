@@ -5,7 +5,8 @@ import type { PrinterCommand } from '@/printer/types';
 import { usePrinters } from '@/state/printers';
 import { spacing, useTheme } from '@/theme';
 import { isStatusStale } from '@/utils/format';
-import { Action, Label, Notice, Section } from './ui';
+import { IconButton } from './icon';
+import { Label, Notice } from './ui';
 
 export function PrinterControls() {
   const state = usePrinters();
@@ -76,60 +77,54 @@ export function PrinterControls() {
   }
 
   return (
-    <Section>
-      <Label variant="heading">Printer controls</Label>
+    <View style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <Action
-            title={pauseCommand.type === 'resume' ? 'Resume print' : 'Pause print'}
-            testID="pause-resume-print"
-            secondary
-            disabled={busy || !ready || commandProblem(pauseCommand, status) !== undefined}
-            onPress={() => {
-              void run(pauseCommand);
-            }}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Action
-            title="Stop print"
-            testID="stop-print"
-            secondary
-            destructive
-            disabled={busy || !ready || commandProblem({ type: 'stop' }, status) !== undefined}
-            onPress={confirmStop}
-          />
-        </View>
+        <IconButton
+          name={pauseCommand.type === 'resume' ? 'play' : 'pause'}
+          label={pauseCommand.type === 'resume' ? 'Resume print' : 'Pause print'}
+          testID="pause-resume-print"
+          style={{ flex: 1, backgroundColor: theme.control }}
+          disabled={busy || !ready || commandProblem(pauseCommand, status) !== undefined}
+          onPress={() => {
+            void run(pauseCommand);
+          }}
+        />
+        <IconButton
+          name="stop"
+          label="Stop print"
+          testID="stop-print"
+          style={{ flex: 1, backgroundColor: theme.control }}
+          destructive
+          disabled={busy || !ready || commandProblem({ type: 'stop' }, status) !== undefined}
+          onPress={confirmStop}
+        />
+        <IconButton
+          name={status.lightOn ? 'lightOn' : 'light'}
+          label={
+            status.lightOn === undefined
+              ? 'Light unavailable'
+              : status.lightOn
+                ? 'Turn light off'
+                : 'Turn light on'
+          }
+          testID="toggle-printer-light"
+          style={{ flex: 1, backgroundColor: theme.control }}
+          selected={status.lightOn}
+          disabled={busy || !ready || status.lightOn === undefined}
+          onPress={() => {
+            void run({ type: 'light', on: !status.lightOn });
+          }}
+        />
       </View>
-      <Action
-        title={
-          status.lightOn === undefined
-            ? 'Light unavailable'
-            : status.lightOn
-              ? 'Turn light off'
-              : 'Turn light on'
-        }
-        testID="toggle-printer-light"
-        secondary
-        disabled={busy || !ready || status.lightOn === undefined}
-        onPress={() => {
-          void run({ type: 'light', on: !status.lightOn });
-        }}
-      />
       {busy && (
         <Label variant="caption" style={{ color: theme.muted }}>
           Waiting for printer confirmation…
-        </Label>
-      )}
-      {!ready && (
-        <Label variant="caption" style={{ color: theme.muted }}>
-          Connect and wait for fresh status to use controls.
         </Label>
       )}
       {ready && commandProblem(pauseCommand, status) === 'issue' && (
         <Notice>Resolve the reported printer issue before resuming.</Notice>
       )}
       {failure && <Notice error>{failure}</Notice>}
-    </Section>
+    </View>
   );
 }

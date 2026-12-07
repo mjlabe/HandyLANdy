@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, Label, Loading, Notice, Section } from '@/components/ui';
 import { CameraPanel } from '@/components/camera-panel';
@@ -82,9 +83,13 @@ function DeviceHeader() {
         />
         <IconButton
           name="settings"
-          label="Settings"
-          testID="open-settings"
-          onPress={() => router.push('/settings')}
+          label="Printer settings"
+          testID="open-printer-settings"
+          disabled={!state.profile || state.loading || !!state.loadError}
+          onPress={() => {
+            if (state.profile)
+              router.push({ pathname: '/printer-settings', params: { id: state.profile.id } });
+          }}
         />
       </View>
     </SafeAreaView>
@@ -147,6 +152,7 @@ function JobSummary({ status }: { status: PrinterStatus }) {
           style={{ height: '100%', width: `${progress ?? 0}%`, backgroundColor: theme.accent }}
         />
       </View>
+      <PrinterControls />
     </Section>
   );
 }
@@ -323,7 +329,7 @@ function FilamentSection({ status }: { status: PrinterStatus }) {
         ))
       ) : (
         <Section>
-          <Label style={{ color: theme.muted }}>No AMS data reported.</Label>
+          <Label style={{ color: theme.muted }}>No AMS.</Label>
         </Section>
       )}
     </View>
@@ -333,13 +339,29 @@ function FilamentSection({ status }: { status: PrinterStatus }) {
 export default function DashboardScreen() {
   const state = usePrinters();
   const theme = useTheme();
-  const { status, connection, error } = state.snapshot;
+  const { status, error } = state.snapshot;
   const stale = isStatusStale(status.lastReportAt, state.now);
-  const cancel = connection === 'connecting' || connection === 'reconnecting';
+  const [cameraAttempt, setCameraAttempt] = useState(0);
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <DeviceHeader />
       <ScrollView
+        alwaysBounceVertical
+        refreshControl={
+          state.profile && !state.loading && !state.loadError ? (
+            <RefreshControl
+              refreshing={state.refreshing}
+              tintColor={theme.accent}
+              colors={[theme.accent]}
+              accessibilityLabel="Refresh printer status and reconnect camera"
+              onRefresh={() => {
+                if (state.refreshing) return;
+                setCameraAttempt((value) => value + 1);
+                state.reconnect();
+              }}
+            />
+          ) : undefined
+        }
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           padding: spacing.md,
@@ -385,14 +407,7 @@ export default function DashboardScreen() {
           </>
         ) : (
           <>
-            <CameraPanel />
-            <Action
-              title="Printer settings"
-              secondary
-              onPress={() =>
-                router.push({ pathname: '/printer-settings', params: { id: state.profile!.id } })
-              }
-            />
+            <CameraPanel key={`${state.profile.id}-${cameraAttempt}`} />
             {error && <Notice error>{error}</Notice>}
             {state.notificationError && <Notice error>{state.notificationError}</Notice>}
             {stale && status.lastReportAt !== undefined && (
@@ -401,25 +416,9 @@ export default function DashboardScreen() {
                 Readings may have changed.
               </Notice>
             )}
-            <JobSummary status={status} />
-            <PrinterControls key={state.profile.id} />
+            <JobSummary key={state.profile.id} status={status} />
             <DeviceReadings status={status} model={state.profile.model} />
             <FilamentSection status={status} />
-            <Action
-              title={
-                cancel
-                  ? 'Cancel connection'
-                  : state.enabled && connection === 'connected'
-                    ? 'Disconnect printer'
-                    : 'Reconnect printer'
-              }
-              secondary
-              onPress={
-                cancel || (state.enabled && connection === 'connected')
-                  ? state.disconnect
-                  : state.reconnect
-              }
-            />
           </>
         )}
       </ScrollView>

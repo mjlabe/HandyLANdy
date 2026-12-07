@@ -218,6 +218,66 @@ test('clock updates do not fabricate fresh printer reports', async () => {
   h.controller.dispose();
 });
 
+test('refresh replaces the connection and waits for a fresh printer report', async () => {
+  const h = harness();
+  await h.controller.start();
+  h.reads[0].pending.resolve('secret');
+  await flush();
+  h.controller.reconnect();
+  assert.equal(h.sessions[0].stopped, true);
+  assert.equal(h.controller.getSnapshot().refreshing, true);
+  assert.deepEqual(h.controller.getSnapshot().snapshot.status, {});
+  h.reads[1].pending.resolve('fresh-secret');
+  await flush();
+  assert.equal(h.sessions[1].starts[0].code, 'fresh-secret');
+  assert.equal(h.controller.getSnapshot().refreshing, true);
+  h.sessions[0].emit({ connection: 'connected', status: { lastReportAt: 1000 } });
+  assert.equal(h.controller.getSnapshot().refreshing, true);
+  h.sessions[1].emit({ connection: 'connected', status: { lastReportAt: 1000, progress: 0 } });
+  assert.equal(h.controller.getSnapshot().refreshing, false);
+  assert.equal(h.controller.getSnapshot().snapshot.status.progress, 0);
+  h.controller.dispose();
+});
+
+for (const interruption of [
+  'retry',
+  'credentials',
+  'switch',
+  'background',
+  'disconnect',
+  'dispose',
+] as const) {
+  test(`refresh indicator ends on ${interruption} and late events cannot revive it`, async () => {
+    const h = harness();
+    await h.controller.start();
+    h.reads[0].pending.resolve('secret');
+    await flush();
+    h.controller.reconnect();
+    assert.equal(h.controller.getSnapshot().refreshing, true);
+    if (interruption === 'credentials') {
+      h.reads[1].pending.reject(new Error('secure storage unavailable'));
+    } else {
+      h.reads[1].pending.resolve('secret');
+      await flush();
+      if (interruption === 'retry')
+        h.sessions[1].emit({ connection: 'reconnecting', status: {}, error: 'unreachable' });
+      if (interruption === 'switch') h.controller.select(two.id);
+      if (interruption === 'background') h.controller.setForeground(false);
+      if (interruption === 'disconnect') h.controller.disconnect();
+      if (interruption === 'dispose') h.controller.dispose();
+    }
+    await flush();
+    assert.equal(h.controller.getSnapshot().refreshing, false);
+    h.sessions[0].emit({ connection: 'connected', status: { lastReportAt: 1000 } });
+    assert.equal(h.controller.getSnapshot().refreshing, false);
+    if (interruption === 'retry') {
+      h.sessions[1].emit({ connection: 'connected', status: { lastReportAt: 1000 } });
+      assert.equal(h.controller.getSnapshot().snapshot.connection, 'connected');
+    }
+    h.controller.dispose();
+  });
+}
+
 test('save and removal failures preserve selected profile, credentials and readings', async () => {
   const h = harness();
   await h.controller.start();
