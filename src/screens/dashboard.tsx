@@ -181,7 +181,7 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
     <View style={{ width: 1, height: 46, alignSelf: 'center', backgroundColor: theme.line }} />
   );
   const reading = (label: string, value?: number, target?: number) => (
-    <View style={{ flex: 1, gap: 3 }}>
+    <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
       <Label variant="caption" style={{ color: theme.muted }}>
         {label}
       </Label>
@@ -218,7 +218,7 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
           {divider()}
           {reading('Bed', status.bedTemperature, status.bedTarget)}
           {divider()}
-          <View style={{ flex: 1, gap: 3 }}>
+          <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
             {fanLabel('Part')}
             <Label variant="title" style={{ fontVariant: ['tabular-nums'] }}>
               {fanValue(status.partFan)}
@@ -229,7 +229,7 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
       {hasEnclosureReadings && (
         <Section style={{ flexGrow: 1, flexBasis: 96, padding: 12, gap: spacing.sm }}>
           {capabilities.chamberTemperature && (
-            <View style={{ gap: 3 }}>
+            <View style={{ alignItems: 'center', gap: 3 }}>
               <Label variant="caption" style={{ color: theme.muted }}>
                 Chamber
               </Label>
@@ -237,13 +237,13 @@ function DeviceReadings({ status, model }: { status: PrinterStatus; model: strin
             </View>
           )}
           {capabilities.auxiliaryFan && (
-            <View style={{ gap: 3 }}>
+            <View style={{ alignItems: 'center', gap: 3 }}>
               {fanLabel('Aux')}
               <Label variant="label">{fanValue(status.auxiliaryFan)}</Label>
             </View>
           )}
           {capabilities.chamberFan && (
-            <View style={{ gap: 3 }}>
+            <View style={{ alignItems: 'center', gap: 3 }}>
               {fanLabel('Chamber')}
               <Label variant="label">{fanValue(status.chamberFan)}</Label>
             </View>
