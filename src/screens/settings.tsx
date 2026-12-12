@@ -8,10 +8,13 @@ import { Action, Label, Notice, Screen, Section } from '@/components/ui';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 
+const privacyPolicyUrl = 'https://www.existenceundefined.com/HandyLANdy/privacy.html';
+
 export default function SettingsScreen() {
   const state = usePrinters();
   const theme = useTheme();
   const [help, setHelp] = useState(false);
+  const [privacyLinkFailed, setPrivacyLinkFailed] = useState(false);
   return (
     <Screen>
       <View
@@ -109,6 +112,15 @@ export default function SettingsScreen() {
           Version 0.1.0 · Open source · MIT license{'\n'}Independent community project. Reference:
           PandaBeFree (MIT), © 2026 PandaBeFree Contributors.
         </Label>
+        <Action
+          title="Privacy policy ↗"
+          secondary
+          onPress={() => {
+            setPrivacyLinkFailed(false);
+            void Linking.openURL(privacyPolicyUrl).catch(() => setPrivacyLinkFailed(true));
+          }}
+        />
+        {privacyLinkFailed && <Notice>Could not open the privacy policy. Try again.</Notice>}
         <Action
           title="PandaBeFree reference ↗"
           secondary
