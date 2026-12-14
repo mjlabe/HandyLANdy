@@ -6,12 +6,8 @@ View job progress, temperatures, fans, AMS data, and the camera for a saved prin
 
 ## Support and privacy
 
-- [Support](https://www.existenceundefined.com/HandyLANdy/support.html)
-- [Privacy policy](https://www.existenceundefined.com/HandyLANdy/privacy.html)
-
-To publish these pages, select **Deploy from a branch** in **Settings → Pages**
-and choose `main` and `/docs`. The project inherits the account’s Pages domain.
-Check that both links load over HTTPS before using them in App Store Connect.
+- [Support](docs/support.md)
+- [Privacy policy](docs/privacy.md)
 
 ## Development
 

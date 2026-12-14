@@ -8,7 +8,7 @@ import { Action, Label, Notice, Screen, Section } from '@/components/ui';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 
-const privacyPolicyUrl = 'https://www.existenceundefined.com/HandyLANdy/privacy.html';
+const privacyPolicyUrl = 'https://github.com/mjlabe/HandyLANdy/blob/main/docs/privacy.md';
 
 export default function SettingsScreen() {
   const state = usePrinters();
