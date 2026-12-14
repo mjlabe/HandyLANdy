@@ -4,6 +4,11 @@ A React Native app for monitoring Bambu Lab printers over a local network. Built
 
 View job progress, temperatures, fans, AMS data, and the camera for a saved printer. Live connections run in the foreground. Pause/resume, stop with confirmation, and reported light controls use the active LAN connection. Optional local notifications use short, best-effort background status checks. Cloud accounts and print uploads are outside the current scope.
 
+## Support and privacy
+
+- [Support](docs/support.md)
+- [Privacy policy](docs/privacy.md)
+
 ## Development
 
 For local iOS builds, install macOS, Xcode with an iOS simulator runtime, Node.js 22.13+, npm, Make, and CocoaPods. Local builds have been exercised with Xcode 27.0 and CocoaPods 1.16.2. Allow at least 10 GB of free disk space for native dependencies and build outputs.
