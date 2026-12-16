@@ -12,7 +12,9 @@ export default function PrintersScreen() {
   return (
     <Screen>
       <Label variant="caption" style={{ color: theme.muted }}>
-        Connect directly. No account required.
+        {state.demo
+          ? 'Demo mode. This printer and its readings are simulated.'
+          : 'Connect directly. No account required.'}
       </Label>
       {state.loading ? (
         <Loading />
@@ -46,7 +48,9 @@ export default function PrintersScreen() {
                   state.select(profile.id);
                   router.replace('/');
                 }}
-                supportingText={`${profile.model} · ${profile.host}`}
+                supportingText={
+                  state.demo ? `${profile.model} · Simulated` : `${profile.model} · ${profile.host}`
+                }
                 trailing={
                   <NativeText>
                     {state.profile?.id === profile.id ? 'Selected' : 'Select'}
@@ -69,13 +73,35 @@ export default function PrintersScreen() {
           </Label>
         </Section>
       )}
-      <Action
-        title="Add printer"
-        testID="add-printer"
-        disabled={state.loading || !!state.loadError}
-        onPress={() => router.push('/profile')}
-      />
-      {state.profile && (
+      {state.demo ? (
+        <Action
+          title="Exit demo"
+          testID="exit-demo"
+          onPress={() => {
+            state.setDemoEnabled(false);
+            router.replace('/');
+          }}
+        />
+      ) : (
+        <>
+          <Action
+            title="Add printer"
+            testID="add-printer"
+            disabled={state.loading || !!state.loadError}
+            onPress={() => router.push('/profile')}
+          />
+          <Action
+            title="Try demo"
+            testID="try-demo"
+            secondary
+            onPress={() => {
+              state.setDemoEnabled(true);
+              router.replace('/');
+            }}
+          />
+        </>
+      )}
+      {state.profile && !state.demo && (
         <Action
           title={`Settings for ${state.profile.name}`}
           secondary

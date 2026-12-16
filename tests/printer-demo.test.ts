@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPreviewController } from '../src/dev/printer-preview';
+import { createDemoController } from '../src/printer/demo';
 
 function harness() {
   let clock = 1000;
   let nextId = 0;
   const timers = new Map<number, { at: number; callback(): void }>();
-  const controller = createPreviewController({
-    development: true,
+  const controller = createDemoController({
     now: () => clock,
     setTimer(callback, delay) {
       const id = ++nextId;
@@ -42,11 +41,7 @@ function harness() {
   return { controller, advance, start, execute, timers };
 }
 
-test('preview refuses production activation', () => {
-  assert.throws(() => createPreviewController({ development: false }), /development/i);
-});
-
-test('preview loads labeled synthetic readings without exposing camera credentials or saving profiles', async () => {
+test('demo loads labeled synthetic readings without exposing camera credentials or saving profiles', async () => {
   const h = harness();
   await h.start();
   const state = h.controller.getSnapshot();
@@ -57,17 +52,30 @@ test('preview loads labeled synthetic readings without exposing camera credentia
   assert.equal(state.snapshot.status.partFan, 60);
   assert.equal(state.snapshot.status.auxiliaryFan, 0);
   assert.equal(state.snapshot.status.chamberFan, 80);
+  assert.equal(state.snapshot.status.chamberTemperature, 35);
+  const units = state.snapshot.status.ams!;
+  assert.equal(units.length, 1);
+  assert.equal(units[0].humidity, 3);
+  assert.equal(units[0].temperature, 28);
+  assert.equal(units[0].trays.length, 4);
+  assert.deepEqual(units[0].trays[0], {
+    id: '0',
+    material: 'PLA',
+    color: '#00AE42',
+    remaining: 85,
+  });
+  assert.equal(units[0].trays[2].material, 'PETG');
   assert.equal(state.accessCode, undefined);
-  await assert.rejects(h.controller.saveProfile(state.profile!, 'test-only'), /preview/i);
-  await assert.rejects(h.controller.removeProfile(state.profile!.id), /preview/i);
-  await assert.rejects(state.saveProfile(state.profile!, 'test-only'), /preview/i);
-  await assert.rejects(state.removeProfile(state.profile!.id), /preview/i);
+  await assert.rejects(h.controller.saveProfile(state.profile!, 'test-only'), /demo/i);
+  await assert.rejects(h.controller.removeProfile(state.profile!.id), /demo/i);
+  await assert.rejects(state.saveProfile(state.profile!, 'test-only'), /demo/i);
+  await assert.rejects(state.removeProfile(state.profile!.id), /demo/i);
   assert.equal(h.controller.getSnapshot().profiles.length, 1);
   h.controller.dispose();
   assert.equal(h.timers.size, 0);
 });
 
-test('preview pause and light commands wait two seconds for reports through the real session', async () => {
+test('demo pause and light commands wait two seconds for reports through the real session', async () => {
   const h = harness();
   await h.start();
   let settled = false;
@@ -88,16 +96,16 @@ test('preview pause and light commands wait two seconds for reports through the 
   h.controller.dispose();
 });
 
-test('preview can time out, keep synthetic reports fresh, and recover with confirmation', async () => {
+test('demo can time out, keep synthetic reports fresh, and recover with confirmation', async () => {
   const h = harness();
   await h.start();
-  h.controller.getSnapshot().preview!.setCommandOutcome('timeout');
+  h.controller.getSnapshot().demo!.setCommandOutcome('timeout');
   const pending = assert.rejects(h.execute({ type: 'pause' }), /No confirming status/);
   h.advance(12000);
   await pending;
   assert.equal(h.controller.getSnapshot().snapshot.status.state, 'RUNNING');
   assert.ok(h.controller.getSnapshot().snapshot.status.lastReportAt! >= 11000);
-  h.controller.getSnapshot().preview!.setCommandOutcome('confirm');
+  h.controller.getSnapshot().demo!.setCommandOutcome('confirm');
   const retry = h.execute({ type: 'pause' });
   h.advance(2000);
   await retry;
@@ -106,7 +114,7 @@ test('preview can time out, keep synthetic reports fresh, and recover with confi
 });
 
 for (const action of ['background', 'reconnect', 'dispose'] as const) {
-  test(`preview cancels obsolete confirmations on ${action}`, async () => {
+  test(`demo cancels obsolete confirmations on ${action}`, async () => {
     const h = harness();
     await h.start();
     const pending = assert.rejects(h.execute({ type: 'pause' }), /changed|cancelled/i);

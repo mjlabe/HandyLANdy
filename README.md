@@ -44,7 +44,7 @@ Build products are under `build/ios-simulator/Build/Products/` or `build/ios-dev
 
 Native projects and build outputs are generated and ignored. Update native configuration through `app.json` or config plugins, then rebuild. Build targets use non-destructive prebuilds; keep custom code out of `ios/` and `android/`, and do not run native builds concurrently in this checkout.
 
-For simulator UI testing without a printer, stop Metro and run `make start-preview`, then reload an installed Debug app. The dashboard labels all readings as simulated and lets you choose a two-second command confirmation or the real 12-second timeout. Pull to refresh or use **Reset simulated print** to restart the fixture. This mode uses an in-memory transport with no printer sockets, saved profiles, access-code reads, live camera, or notifications. It is disabled in Release/TestFlight builds even if the preview environment variable is set. Restart Metro with `make start` and reload to return to real printers.
+To explore without a printer, choose **Try demo** on the empty dashboard or the **Printers** screen. Demo mode is available in Debug, Release, TestFlight, and App Store builds. Readings and controls are labeled as simulated; no printer sockets, saved-profile changes, access-code reads, live camera, or notifications are used while in demo. You can choose a two-second simulated command confirmation or a 12-second timeout, then retry. Pull to refresh or use **Reset simulated print** to restart the simulated job. **Exit demo** returns to your saved printers. Demo selection is not saved across app restarts. For development, `make start-preview` starts a Debug app directly in demo after reloading; Release builds always start with real-printer mode.
 
 ## Connecting a printer
 

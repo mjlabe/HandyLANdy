@@ -15,6 +15,7 @@ import { reconcileBackgroundRegistration } from './registration';
 const TASK_NAME = 'handylandy-printer-status';
 const CHANNEL = 'printer-status';
 let backgroundRun: AbortController | undefined;
+let demoEnabled = false;
 let registration: Promise<void> = Promise.resolve();
 
 Notifications.setNotificationHandler({
@@ -53,6 +54,7 @@ const monitor = createNotificationMonitor({
     await configureChannel();
     const saved = (await profileRepository.load()).find((item) => item.id === profile.id);
     if (
+      demoEnabled ||
       signal?.aborted ||
       !saved ||
       notificationFingerprint(saved) !== notificationFingerprint(profile)
@@ -74,7 +76,8 @@ const monitor = createNotificationMonitor({
 
 if (!TaskManager.isTaskDefined(TASK_NAME)) {
   TaskManager.defineTask(TASK_NAME, async () => {
-    if (AppState.currentState === 'active') return BackgroundTask.BackgroundTaskResult.Success;
+    if (demoEnabled || AppState.currentState === 'active')
+      return BackgroundTask.BackgroundTaskResult.Success;
     backgroundRun?.abort();
     const run = new AbortController();
     backgroundRun = run;
@@ -99,12 +102,16 @@ if (!TaskManager.isTaskDefined(TASK_NAME)) {
 export function cancelBackgroundChecks() {
   backgroundRun?.abort();
 }
+export function setPrinterDemoEnabled(enabled: boolean) {
+  demoEnabled = enabled;
+  if (enabled) cancelBackgroundChecks();
+}
 export async function observePrinter(
   profile: PrinterProfile,
   status: PrinterStatus,
   signal?: AbortSignal,
 ) {
-  if (!profile.notifications?.enabled) return;
+  if (demoEnabled || !profile.notifications?.enabled) return;
   const resumed = await monitor.observe(profile, status, signal);
   if (resumed) await refreshBackgroundRegistration();
 }
@@ -134,6 +141,7 @@ export function refreshBackgroundRegistration() {
   const operation = registration
     .catch(() => undefined)
     .then(async () => {
+      if (demoEnabled) return;
       const profiles = await profileRepository.load();
       const intervals: number[] = [];
       for (const profile of profiles) {
@@ -145,6 +153,7 @@ export function refreshBackgroundRegistration() {
         intervals.push(profile.notifications.intervalMinutes);
       }
       const wanted = intervals.length > 0 && (await permitted());
+      if (demoEnabled) return;
       if (
         wanted &&
         (await BackgroundTask.getStatusAsync()) !== BackgroundTask.BackgroundTaskStatus.Available

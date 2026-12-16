@@ -2,6 +2,7 @@ import type { PrinterProfile, PrinterStatus } from '../printer/types';
 import type { NotificationRecord } from './monitor';
 
 export function cancelBackgroundChecks() {}
+export function setPrinterDemoEnabled(_enabled: boolean) {}
 export async function observePrinter(
   _profile: PrinterProfile,
   _status: PrinterStatus,

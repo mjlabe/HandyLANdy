@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 import { Action, Label, Notice, Screen, Section } from '@/components/ui';
+import { DemoSettingsNotice } from '@/components/demo-panel';
 import { IconButton } from '@/components/icon';
 import type { CameraProtocol, PrinterProfile } from '@/printer/types';
 import { validateProfile } from '@/printer/validation';
@@ -26,6 +27,22 @@ const models = [
 const jpegModels = new Set(['P1S', 'P1P', 'A1', 'A1 Mini']);
 
 export default function ProfileScreen() {
+  const state = usePrinters();
+  if (state.demo)
+    return (
+      <Screen>
+        <DemoSettingsNotice
+          onExit={() => {
+            state.setDemoEnabled(false);
+            router.replace('/');
+          }}
+        />
+      </Screen>
+    );
+  return <ProfileEditor />;
+}
+
+function ProfileEditor() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const state = usePrinters();
   const existing = state.profiles.find((profile) => profile.id === id);

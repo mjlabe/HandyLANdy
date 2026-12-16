@@ -11,40 +11,41 @@ import { AppState } from 'react-native';
 import { createPrinterSession } from '@/printer/session';
 import { profileRepository } from '@/storage/repository';
 import { createPrinterController } from './controller';
-import type { PreviewPrinterState } from '@/dev/printer-preview';
+import { createModeController, type AppPrinterState } from './mode-controller';
 import {
   cancelBackgroundChecks,
   forgetPrinterNotifications,
   observePrinter,
   refreshBackgroundRegistration,
+  setPrinterDemoEnabled,
 } from '@/notifications/runtime';
 
-const PrinterContext = createContext<PreviewPrinterState | null>(null);
+const PrinterContext = createContext<AppPrinterState | null>(null);
 
 export function PrinterProvider({ children }: PropsWithChildren) {
-  const previewEnabled = __DEV__ && process.env.EXPO_PUBLIC_PRINTER_PREVIEW === '1';
-  const [controller] = useState<ReturnType<typeof createPrinterController>>(() => {
+  const [controller] = useState(() => {
     const initialForeground = AppState.currentState === 'active' || AppState.currentState === null;
-    if (__DEV__ && previewEnabled) {
-      const { createPreviewController } =
-        require('@/dev/printer-preview') as typeof import('@/dev/printer-preview');
-      return createPreviewController({ development: true, initialForeground });
-    }
-    return createPrinterController({
-      repository: profileRepository,
-      createSession: createPrinterSession,
+    return createModeController({
+      initialDemo: __DEV__ && process.env.EXPO_PUBLIC_PRINTER_PREVIEW === '1',
       initialForeground,
+      createLiveController: () =>
+        createPrinterController({
+          repository: profileRepository,
+          createSession: createPrinterSession,
+          initialForeground,
+        }),
+      onModeChange: setPrinterDemoEnabled,
     });
   });
-  const value = useSyncExternalStore<PreviewPrinterState>(
+  const value = useSyncExternalStore<AppPrinterState>(
     controller.subscribe,
     controller.getSnapshot,
     controller.getSnapshot,
   );
+  const demoEnabled = !!value.demo;
   const [notificationError, setNotificationError] = useState<string>();
   const previousIds = useRef<string[]>([]);
   useEffect(() => {
-    if (previewEnabled) cancelBackgroundChecks();
     void controller.start();
     controller.setForeground(AppState.currentState === 'active' || AppState.currentState === null);
     const subscription = AppState.addEventListener('change', (state) =>
@@ -55,10 +56,11 @@ export function PrinterProvider({ children }: PropsWithChildren) {
       subscription.remove();
       clearInterval(timer);
       controller.dispose();
+      setPrinterDemoEnabled(false);
     };
-  }, [controller, previewEnabled]);
+  }, [controller]);
   useEffect(() => {
-    if (previewEnabled) return;
+    if (demoEnabled) return;
     if (value.loading || value.loadError) return;
     cancelBackgroundChecks();
     const removed = previousIds.current.filter(
@@ -73,9 +75,9 @@ export function PrinterProvider({ children }: PropsWithChildren) {
         'Printer alert settings could not be applied. Open printer settings and try again.',
       ),
     );
-  }, [value.profiles, value.loading, value.loadError, previewEnabled]);
+  }, [value.profiles, value.loading, value.loadError, demoEnabled]);
   useEffect(() => {
-    if (previewEnabled) return;
+    if (demoEnabled) return;
     if (!value.foreground) return;
     cancelBackgroundChecks();
     const attempt = new AbortController();
@@ -89,8 +91,14 @@ export function PrinterProvider({ children }: PropsWithChildren) {
         );
     }
     return () => attempt.abort();
-  }, [value.foreground, value.profile, value.snapshot, previewEnabled]);
-  return <PrinterContext value={{ ...value, notificationError }}>{children}</PrinterContext>;
+  }, [value.foreground, value.profile, value.snapshot, demoEnabled]);
+  return (
+    <PrinterContext
+      value={{ ...value, notificationError: demoEnabled ? undefined : notificationError }}
+    >
+      {children}
+    </PrinterContext>
+  );
 }
 
 export function usePrinters() {

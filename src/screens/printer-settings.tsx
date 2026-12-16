@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, TextInput, View } from 'react-native';
 import { Action, Label, Loading, Notice, Screen, Section } from '@/components/ui';
+import { DemoSettingsNotice } from '@/components/demo-panel';
 import {
   defaultNotificationPreferences,
   notificationPreferences,
@@ -24,6 +25,17 @@ export default function PrinterSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = usePrinters();
   const profile = state.profiles.find((item) => item.id === id);
+  if (state.demo)
+    return (
+      <Screen>
+        <DemoSettingsNotice
+          onExit={() => {
+            state.setDemoEnabled(false);
+            router.replace('/');
+          }}
+        />
+      </Screen>
+    );
   if (state.loading)
     return (
       <Screen>

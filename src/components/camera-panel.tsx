@@ -6,6 +6,7 @@ import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 import { Label, Notice } from './ui';
 import { IconButton } from './icon';
+import { DemoCamera } from './demo-panel';
 
 export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
   const state = usePrinters();
@@ -20,11 +21,7 @@ export function CameraPanel({ fullscreen = false }: { fullscreen?: boolean }) {
   );
   const active = focused && state.foreground && state.enabled && !!state.accessCode && !paused;
   const profileId = state.profile?.id;
-  if (__DEV__ && state.preview) {
-    const { PreviewCamera } =
-      require('@/dev/preview-panel') as typeof import('@/dev/preview-panel');
-    return <PreviewCamera />;
-  }
+  if (state.demo) return <DemoCamera />;
   return (
     <CameraAttempt
       key={`${profileId}-${active}-${attempt}`}

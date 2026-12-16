@@ -7,15 +7,12 @@ import { CameraPanel } from '@/components/camera-panel';
 import { PrinterControls } from '@/components/printer-controls';
 import { Icon, IconButton } from '@/components/icon';
 import { PrinterArt } from '@/components/printer-art';
+import { DemoPanel } from '@/components/demo-panel';
 import type { FilamentTray, PrinterStatus } from '@/printer/types';
 import { printerCapabilities } from '@/printer/capabilities';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
 import { formatDuration, formatTemperature, isStatusStale } from '@/utils/format';
-
-const PreviewPanel = __DEV__
-  ? (require('@/dev/preview-panel') as typeof import('@/dev/preview-panel')).PreviewPanel
-  : undefined;
 
 function DeviceHeader() {
   const state = usePrinters();
@@ -24,7 +21,7 @@ function DeviceHeader() {
   const online = connection === 'connected' && !isStatusStale(status.lastReportAt, state.now);
   const description = !state.profile
     ? 'Direct LAN monitoring'
-    : __DEV__ && state.preview
+    : state.demo
       ? 'Simulated · no printer connection'
       : !state.foreground
         ? 'Paused in background'
@@ -84,14 +81,14 @@ function DeviceHeader() {
           name="plus"
           label="Add printer"
           testID="add-printer"
-          disabled={state.loading || !!state.loadError}
+          disabled={!!state.demo || state.loading || !!state.loadError}
           onPress={() => router.push('/profile')}
         />
         <IconButton
           name="settings"
           label="Printer settings"
           testID="open-printer-settings"
-          disabled={!state.profile || state.loading || !!state.loadError}
+          disabled={!!state.demo || !state.profile || state.loading || !!state.loadError}
           onPress={() => {
             if (state.profile)
               router.push({ pathname: '/printer-settings', params: { id: state.profile.id } });
@@ -419,6 +416,12 @@ export default function DashboardScreen() {
                 testID="connect-first"
                 onPress={() => router.push('/profile')}
               />
+              <Action
+                title="Try demo"
+                testID="try-demo"
+                secondary
+                onPress={() => state.setDemoEnabled(true)}
+              />
             </Section>
             <Label variant="caption" style={{ textAlign: 'center', color: theme.muted }}>
               Have your printer IP, serial number, and LAN access code ready.
@@ -426,8 +429,12 @@ export default function DashboardScreen() {
           </>
         ) : (
           <>
-            {PreviewPanel && state.preview && (
-              <PreviewPanel controls={state.preview} onReset={state.reconnect} />
+            {state.demo && (
+              <DemoPanel
+                controls={state.demo}
+                onReset={state.reconnect}
+                onExit={() => state.setDemoEnabled(false)}
+              />
             )}
             <CameraPanel key={`${state.profile.id}-${cameraAttempt}`} />
             {error && <Notice error>{error}</Notice>}

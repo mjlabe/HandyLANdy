@@ -1,21 +1,23 @@
 import { Action, Label, Section } from '@/components/ui';
 import { spacing, useTheme } from '@/theme';
-import type { PreviewControls } from './printer-preview';
+import type { DemoControls } from '@/printer/demo';
 
-export function PreviewPanel({
+export function DemoPanel({
   controls,
   onReset,
+  onExit,
 }: {
-  controls: PreviewControls;
+  controls: DemoControls;
   onReset(): void;
+  onExit(): void;
 }) {
   const theme = useTheme();
   const timeout = controls.commandOutcome === 'timeout';
   return (
     <Section style={{ gap: spacing.sm }}>
-      <Label variant="heading">SIMULATED PRINTER</Label>
+      <Label variant="heading">DEMO MODE</Label>
       <Label variant="caption" style={{ color: theme.muted }}>
-        Development preview. Synthetic readings; no printer connection or saved changes.
+        Simulated readings and controls. No printer connection, saved changes, or notifications.
       </Label>
       <Label variant="caption">
         {timeout
@@ -24,16 +26,17 @@ export function PreviewPanel({
       </Label>
       <Action
         title={timeout ? 'Use simulated confirmations' : 'Simulate command timeouts'}
-        testID="preview-command-outcome"
+        testID="demo-command-outcome"
         secondary
         onPress={() => controls.setCommandOutcome(timeout ? 'confirm' : 'timeout')}
       />
-      <Action title="Reset simulated print" testID="reset-preview" secondary onPress={onReset} />
+      <Action title="Exit demo" testID="exit-demo" onPress={onExit} />
+      <Action title="Reset simulated print" testID="reset-demo" secondary onPress={onReset} />
     </Section>
   );
 }
 
-export function PreviewCamera() {
+export function DemoCamera() {
   const theme = useTheme();
   return (
     <Section style={{ minHeight: 150, justifyContent: 'center' }}>
@@ -41,8 +44,21 @@ export function PreviewCamera() {
         Simulated camera
       </Label>
       <Label variant="caption" style={{ color: theme.muted, textAlign: 'center' }}>
-        No live video or camera connection in preview mode.
+        No live video or camera connection in demo mode.
       </Label>
+    </Section>
+  );
+}
+
+export function DemoSettingsNotice({ onExit }: { onExit(): void }) {
+  return (
+    <Section>
+      <Label variant="heading">Demo mode</Label>
+      <Label>
+        Connection and notification settings require a real printer. Exit demo to add or edit your
+        printers. Your saved printers have not changed.
+      </Label>
+      <Action title="Exit demo" testID="exit-demo" onPress={onExit} />
     </Section>
   );
 }

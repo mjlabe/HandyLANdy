@@ -17,7 +17,7 @@ setup: ## Check local iOS prerequisites and install locked npm dependencies
 start: ## Start Metro for a development build
 	npm run start
 
-start-preview: ## Start a development-only simulated printer (no hardware or saved changes)
+start-preview: ## Start Metro with demo mode initially enabled in Debug builds
 	EXPO_PUBLIC_PRINTER_PREVIEW=1 npm run start
 
 ios-sim: ## Build, install and run on an iOS simulator (optional SIMULATOR=name-or-UDID)

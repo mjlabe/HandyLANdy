@@ -51,9 +51,9 @@ export default function SettingsScreen() {
             trailing={<Icon name="chevron" size={12} color={theme.muted} />}
             onPress={() => router.push('/printers')}
             supportingText={
-              <NativeText
-                textStyle={{ fontSize: 12, color: theme.muted }}
-              >{`${state.profiles.length} saved locally`}</NativeText>
+              <NativeText textStyle={{ fontSize: 12, color: theme.muted }}>
+                {state.demo ? 'Demo mode' : `${state.profiles.length} saved locally`}
+              </NativeText>
             }
             testID="manage-printers"
           >

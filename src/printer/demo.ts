@@ -1,16 +1,15 @@
-import { createSessionCore, type TransportEvents } from '../printer/session-core';
-import type { PrinterProfile } from '../printer/types';
+import { createSessionCore, type TransportEvents } from './session-core';
+import type { PrinterProfile } from './types';
 import { createPrinterController, type PrinterState } from '../state/controller';
 
-export interface PreviewControls {
+export interface DemoControls {
   commandOutcome: 'confirm' | 'timeout';
   setCommandOutcome(outcome: 'confirm' | 'timeout'): void;
 }
 
-export type PreviewPrinterState = PrinterState & { preview?: PreviewControls };
+export type DemoPrinterState = PrinterState & { demo?: DemoControls };
 
-interface PreviewDependencies {
-  development: boolean;
+interface DemoDependencies {
   initialForeground?: boolean;
   now?: () => number;
   setTimer?: (callback: () => void, delay: number) => unknown;
@@ -18,25 +17,24 @@ interface PreviewDependencies {
 }
 
 const profile: PrinterProfile = {
-  id: 'development-preview',
+  id: 'simulated-printer',
   name: 'Simulated P1S',
-  host: 'preview.invalid',
+  host: 'demo.invalid',
   serial: 'SIMULATED001',
   model: 'P1S',
   cameraProtocol: 'jpeg',
   trustSelfSigned: false,
 };
 
-/** Development-only synthetic transport; uses the real session and controller. */
-export function createPreviewController({ development, ...dependencies }: PreviewDependencies) {
-  if (!development) throw new Error('Printer preview requires a development build.');
+/** Synthetic transport; uses the real session and controller without printer I/O. */
+export function createDemoController(dependencies: DemoDependencies = {}) {
   const setTimer = dependencies.setTimer ?? ((callback, delay) => setTimeout(callback, delay));
   const clearTimer =
     dependencies.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
-  let commandOutcome: PreviewControls['commandOutcome'] = 'confirm';
+  let commandOutcome: DemoControls['commandOutcome'] = 'confirm';
   const listeners = new Set<() => void>();
   async function readOnly(): Promise<never> {
-    throw new Error('Preview mode does not change saved printers.');
+    throw new Error('Demo mode does not change saved printers.');
   }
   const readOnlyActions: Pick<PrinterState, 'saveProfile' | 'removeProfile'> = {
     saveProfile: readOnly,
@@ -72,10 +70,26 @@ export function createPreviewController({ development, ...dependencies }: Previe
             nozzle_target_temper: 220,
             bed_temper: 60,
             bed_target_temper: 60,
+            chamber_temper: 35,
             cooling_fan_speed: '9',
             big_fan1_speed: '0',
             big_fan2_speed: '12',
             lights_report: [{ node: 'chamber_light', mode: lightOn ? 'on' : 'off' }],
+            ams: {
+              ams: [
+                {
+                  id: '0',
+                  humidity: '3',
+                  temp: 28,
+                  tray: [
+                    { id: '0', tray_type: 'PLA', tray_color: '00AE42FF', remain: 85 },
+                    { id: '1', tray_type: 'PLA', tray_color: 'F5F5F5FF', remain: 62 },
+                    { id: '2', tray_type: 'PETG', tray_color: 'FF8C00FF', remain: 40 },
+                    { id: '3', tray_type: 'PLA', tray_color: '242424FF', remain: 25 },
+                  ],
+                },
+              ],
+            },
           },
         }),
       );
@@ -104,7 +118,7 @@ export function createPreviewController({ development, ...dependencies }: Previe
         } else if (request.info?.command !== 'get_version') {
           const command = request.print?.command ?? request.system?.command;
           if (!['pause', 'resume', 'stop', 'ledctrl'].includes(command ?? '')) {
-            callback?.(new Error('Unsupported preview command.'));
+            callback?.(new Error('Unsupported demo command.'));
             return;
           }
           if (commandOutcome === 'confirm')
@@ -148,8 +162,8 @@ export function createPreviewController({ development, ...dependencies }: Previe
       }),
   });
   let previous: PrinterState | undefined;
-  let snapshot: PreviewPrinterState | undefined;
-  function setCommandOutcome(outcome: PreviewControls['commandOutcome']) {
+  let snapshot: DemoPrinterState | undefined;
+  function setCommandOutcome(outcome: DemoControls['commandOutcome']) {
     if (outcome === commandOutcome) return;
     commandOutcome = outcome;
     snapshot = undefined;
@@ -158,7 +172,7 @@ export function createPreviewController({ development, ...dependencies }: Previe
   return {
     ...controller,
     ...readOnlyActions,
-    getSnapshot(): PreviewPrinterState {
+    getSnapshot(): DemoPrinterState {
       const current = controller.getSnapshot();
       if (!snapshot || previous !== current) {
         previous = current;
@@ -166,7 +180,7 @@ export function createPreviewController({ development, ...dependencies }: Previe
           ...current,
           ...readOnlyActions,
           accessCode: undefined,
-          preview: { commandOutcome, setCommandOutcome },
+          demo: { commandOutcome, setCommandOutcome },
         };
       }
       return snapshot;
