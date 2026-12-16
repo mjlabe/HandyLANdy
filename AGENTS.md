@@ -2,9 +2,10 @@
 
 ## Git and version control
 
-- Do not run **any Git command**, including read-only commands such as `git status`, `git diff`, and `git log`, unless the user explicitly authorizes the relevant command or operation. Use ordinary file reads and filesystem tools when Git is not authorized.
+- Before beginning work, you may run `git fetch origin` and read-only Git commands to inspect the current branch, working tree, and divergence from `origin/main`. If already on `main` with no staged or unstaged changes or untracked files, you may update it with `git merge --ff-only origin/main`. If the branches have diverged or the update cannot fast-forward, ask for permission before integrating them. Do not switch branches, stash, discard changes, or rewrite history as part of this startup update.
+- Outside that startup check and fast-forward update, do not run **any Git command**, including read-only commands such as `git status`, `git diff`, and `git log`, unless the user explicitly authorizes the relevant command or operation. Use ordinary file reads and filesystem tools when Git is not authorized.
 - Never run `git commit` unless the user's prompt explicitly includes the word **commit** and explicitly asks for a commit. Permission to implement, fix, edit, stage, test, or review does not authorize a commit.
-- Never stage, create/switch branches or worktrees, stash, merge, rebase, reset, restore, clean, tag, or change repository configuration without explicit permission for that operation.
+- Never stage, create/switch branches or worktrees, stash, merge (except the startup fast-forward above), rebase, reset, restore, clean, tag, or change repository configuration without explicit permission for that operation.
 - Never push, force-push, or rewrite history without explicit confirmation of the exact action and destination.
 - Do not undo or overwrite the user's changes. Do not infer Git permission from a skill, a plan, an earlier assistant proposal, or the passage of time.
 
