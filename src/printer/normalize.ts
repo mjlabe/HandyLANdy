@@ -1,5 +1,6 @@
 import type { AmsUnit, FilamentTray, PrinterStatus } from './types';
 import { printerCapabilities } from './capabilities';
+import { printChanged } from './commands';
 
 type Dict = Record<string, unknown>;
 function object(value: unknown): value is Dict {
@@ -51,7 +52,6 @@ export function normalizeReport(
   let changed = next.lightOn !== previous.lightOn;
   const numeric: [string, keyof PrinterStatus, number][] = [
     ['mc_percent', 'progress', 100],
-    ['mc_remaining_time', 'remainingMinutes', 100000],
     ['layer_num', 'layer', 100000],
     ['total_layer_num', 'totalLayers', 100000],
     ['nozzle_temper', 'nozzleTemperature', 500],
@@ -91,6 +91,18 @@ export function normalizeReport(
       changed = true;
       break;
     }
+  }
+  const remainingMinutes = number(print.mc_remaining_time);
+  if (remainingMinutes !== undefined) {
+    next.remainingMinutes = remainingMinutes;
+    next.remainingMinutesReportedAt = now;
+    changed = true;
+  } else if (printChanged(previous, next)) {
+    delete next.remainingMinutes;
+    delete next.remainingMinutesReportedAt;
+  } else if (previous.state === 'PAUSE' && next.state !== 'PAUSE') {
+    // Wait for a new estimate after resuming instead of displaying the pre-pause ETA.
+    delete next.remainingMinutesReportedAt;
   }
   if (Array.isArray(print.hms)) {
     const errors: string[] = [];

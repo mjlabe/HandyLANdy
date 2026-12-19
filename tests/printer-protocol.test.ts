@@ -35,6 +35,33 @@ test('partial reports preserve absent readings and accept zero values', () => {
   assert.equal(first.nozzleTemperature, 210);
 });
 
+test('remaining time is dated by its own report and refreshed without shifting on other reports', () => {
+  const first = normalizeReport(
+    {},
+    { print: { gcode_state: 'RUNNING', subtask_id: '1', mc_remaining_time: 20 } },
+    10,
+  )!;
+  const partial = normalizeReport(first, { print: { nozzle_temper: 210 } }, 20)!;
+  assert.equal(partial.lastReportAt, 20);
+  assert.equal(partial.remainingMinutes, 20);
+  assert.equal(partial.remainingMinutesReportedAt, 10);
+
+  const paused = normalizeReport(partial, { print: { gcode_state: 'PAUSE' } }, 30)!;
+  const resumed = normalizeReport(paused, { print: { gcode_state: 'RUNNING' } }, 40)!;
+  assert.equal(resumed.remainingMinutes, 20);
+  assert.equal(resumed.remainingMinutesReportedAt, undefined);
+  const updated = normalizeReport(resumed, { print: { mc_remaining_time: 15 } }, 50)!;
+  assert.equal(updated.remainingMinutes, 15);
+  assert.equal(updated.remainingMinutesReportedAt, 50);
+
+  const nextJob = normalizeReport(updated, { print: { subtask_id: '2' } }, 60)!;
+  assert.equal(nextJob.remainingMinutes, undefined);
+  assert.equal(nextJob.remainingMinutesReportedAt, undefined);
+  const zero = normalizeReport(nextJob, { print: { mc_remaining_time: 0 } }, 70)!;
+  assert.equal(zero.remainingMinutes, 0);
+  assert.equal(zero.remainingMinutesReportedAt, 70);
+});
+
 for (const model of ['A1', 'A1 Mini']) {
   test(`${model} ignores nonexistent chamber and auxiliary hardware`, () => {
     const status = normalizeReport(

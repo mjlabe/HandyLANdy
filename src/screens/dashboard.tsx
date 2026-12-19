@@ -12,7 +12,12 @@ import type { FilamentTray, PrinterStatus } from '@/printer/types';
 import { printerCapabilities } from '@/printer/capabilities';
 import { usePrinters } from '@/state/printers';
 import { radius, spacing, useTheme } from '@/theme';
-import { formatDuration, formatTemperature, isStatusStale } from '@/utils/format';
+import {
+  formatCompletionTime,
+  formatDuration,
+  formatTemperature,
+  isStatusStale,
+} from '@/utils/format';
 
 function DeviceHeader() {
   const state = usePrinters();
@@ -99,11 +104,20 @@ function DeviceHeader() {
   );
 }
 
-function JobSummary({ status }: { status: PrinterStatus }) {
+function JobSummary() {
+  const state = usePrinters();
   const theme = useTheme();
+  const [showCompletionTime, setShowCompletionTime] = useState(false);
+  const { connection, status } = state.snapshot;
   const progress =
     status.progress === undefined ? undefined : Math.min(100, Math.max(0, status.progress));
   const printState = status.state?.replaceAll('_', ' ') ?? 'No print status';
+  const completionTime =
+    state.foreground && connection === 'connected'
+      ? formatCompletionTime(status, state.now)
+      : undefined;
+  const showingCompletionTime = showCompletionTime && completionTime !== undefined;
+  const timeLeft = formatDuration(status.remainingMinutes);
   return (
     <Section style={{ gap: spacing.sm, padding: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -127,14 +141,41 @@ function JobSummary({ status }: { status: PrinterStatus }) {
             {printState} · Layer {status.layer ?? '—'}/{status.totalLayers ?? '—'}
           </Label>
         </View>
-        <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-          <Label variant="title" style={{ fontVariant: ['tabular-nums'] }}>
+        <Pressable
+          accessible={completionTime !== undefined}
+          accessibilityRole="button"
+          accessibilityLabel={
+            showingCompletionTime ? `Estimated completion at ${completionTime}` : `${timeLeft} left`
+          }
+          accessibilityHint={
+            showingCompletionTime ? 'Shows time left' : 'Shows estimated completion time'
+          }
+          disabled={completionTime === undefined}
+          onPress={() => setShowCompletionTime((show) => !show)}
+          style={({ pressed }) => ({
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            gap: spacing.xs,
+            minHeight: 44,
+            maxWidth: '55%',
+            opacity: pressed ? 0.5 : 1,
+          })}
+        >
+          <Label variant="title" selectable={false} style={{ fontVariant: ['tabular-nums'] }}>
             {progress === undefined ? '—' : `${Math.round(progress)}%`}
           </Label>
-          <Label variant="caption" style={{ color: theme.muted }}>
-            {formatDuration(status.remainingMinutes)} left
+          <Label
+            variant="caption"
+            selectable={false}
+            style={{
+              color: completionTime === undefined ? theme.muted : theme.text,
+              textAlign: 'right',
+              textDecorationLine: completionTime === undefined ? 'none' : 'underline',
+            }}
+          >
+            {showingCompletionTime ? `ETA ${completionTime}` : `${timeLeft} left`}
           </Label>
-        </View>
+        </Pressable>
       </View>
       <View
         accessibilityRole="progressbar"
@@ -445,7 +486,7 @@ export default function DashboardScreen() {
                 Readings may have changed.
               </Notice>
             )}
-            <JobSummary key={state.profile.id} status={status} />
+            <JobSummary key={state.profile.id} />
             <DeviceReadings status={status} model={state.profile.model} />
             <FilamentSection status={status} />
           </>
