@@ -36,6 +36,8 @@ Use `make help` for all targets. List simulators with `xcrun simctl list devices
 
 Device builds require a trusted iPhone/iPad with Developer Mode enabled and an Apple signing identity configured in Xcode. Supply `DEVELOPMENT_TEAM` or set `ios.appleTeamId` in `app.json`. The build permits Xcode to register a selected physical device and update provisioning profiles. Change the bundle identifier if your team cannot provision `org.handylandy.app`. An Expo/EAS account is not required for local builds.
 
+To keep a local test app alongside TestFlight, run `make ios-device-local DEVICE='My iPhone' DEVELOPMENT_TEAM='AB12CD34EF'`. It installs **HandyLANdy Local** with bundle ID `org.handylandy.app.local`, separate saved printers and access codes, and its own URL schemes. Debug builds connect to `make start-local` on port 8082. Add `CONFIGURATION=Release` for a standalone app without Metro, or use `make build-ios-device-local` to compile without installing. Local build products are in `build/ios-device-local/`. Standard targets keep the TestFlight app identity. Once paired, Xcode can install over Wi-Fi when the phone is unlocked, Developer Mode is enabled, and both devices are on the same reachable network.
+
 Build-only targets default to Release and include the JavaScript bundle. Run targets default to Debug. Override either with `CONFIGURATION=Debug` or `CONFIGURATION=Release`. Debug apps need Metro when launched.
 
 Known issue with the current Xcode 27.0 toolchain: Debug simulator builds can fail to link React Native C++ symbols. The quick start uses Release, the currently verified simulator build configuration. Use `make start` with an installed Debug build when working on live reload; the Debug linker issue remains unresolved.

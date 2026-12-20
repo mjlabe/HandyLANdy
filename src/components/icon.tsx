@@ -21,7 +21,6 @@ const symbols = {
   lightOn: { ios: 'lightbulb.fill', android: 'lightbulb', web: 'lightbulb' },
   fan: { ios: 'fan', android: 'air', web: 'air' },
   filament: { ios: 'circle.circle', android: 'layers', web: 'layers' },
-  clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

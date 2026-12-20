@@ -32,6 +32,7 @@ test('build defaults to Release and preserves a selector as one argument', () =>
     selector,
     configuration: 'Release',
     team: undefined,
+    variant: 'production',
   });
   assert.equal(parseOptions(['run', 'device'], {}).configuration, 'Debug');
   assert.equal(
@@ -52,6 +53,7 @@ test('rejects unsupported actions, platforms and build settings before executing
     () => parseOptions(['build', 'device'], { DEVELOPMENT_TEAM: 'invalid' }),
     /DEVELOPMENT_TEAM/,
   );
+  assert.throws(() => parseOptions(['build', 'device'], { APP_VARIANT: 'unknown' }), /APP_VARIANT/);
 });
 
 test('resolves shutdown simulators by exact name or UDID and prefers booted devices by default', () => {
@@ -160,6 +162,33 @@ test('run workflow compiles a shutdown simulator app locally before passing its 
     '--binary',
     '/project/build/ios-simulator/Build/Products/Debug-iphonesimulator/HandyLANdy.app',
   ]);
+});
+
+test('local device workflow keeps its identity, build output and Metro port separate', async () => {
+  const calls: { command: string; args: string[]; env: NodeJS.ProcessEnv }[] = [];
+  const runner = async (
+    command: string,
+    args: string[],
+    options: { env?: NodeJS.ProcessEnv } = {},
+  ) => {
+    calls.push({ command, args, env: options.env! });
+    return command === 'xcrun' ? JSON.stringify(devices) : '';
+  };
+  const options = parseOptions(['run', 'device'], {
+    APP_VARIANT: 'local',
+    DEVICE: "Marc's iPhone",
+  });
+  await runWorkflow(options, { runner, cwd: '/project with spaces' });
+  assert.ok(calls.every((call) => call.env.APP_VARIANT === 'local'));
+  const compilation = calls.find((call) => call.command === 'xcodebuild')!;
+  assert.ok(compilation.args.includes('/project with spaces/build/ios-device-local'));
+  assert.ok(compilation.args.includes('id=DEVICE-ID'));
+  const launch = calls.at(-1)!;
+  assert.equal(
+    launch.args[launch.args.indexOf('--binary') + 1],
+    '/project with spaces/build/ios-device-local/Build/Products/Debug-iphoneos/HandyLANdy.app',
+  );
+  assert.equal(launch.args[launch.args.indexOf('--port') + 1], '8082');
 });
 
 for (const platform of ['simulator', 'device'] as const) {

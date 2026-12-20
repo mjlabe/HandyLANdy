@@ -189,8 +189,7 @@ function JobSummary() {
                 accessibilityLabel={`Estimated completion at ${completionTime}`}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}
               >
-                <Label variant="caption">(</Label>
-                <Icon name="clock" size={11} />
+                <Label variant="caption">(eta</Label>
                 <Label
                   variant="caption"
                   style={{ fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' }}

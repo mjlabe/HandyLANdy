@@ -24,12 +24,16 @@ export function parseOptions(argv, env = process.env) {
   const team = env.DEVELOPMENT_TEAM?.trim() || undefined;
   if (team && !/^[A-Z0-9]{10}$/.test(team))
     throw new Error('DEVELOPMENT_TEAM must be a 10-character Apple team ID.');
+  const variant = env.APP_VARIANT?.trim() || 'production';
+  if (!['production', 'local'].includes(variant))
+    throw new Error('APP_VARIANT must be production or local.');
   return {
     action,
     platform,
     selector: env[platform === 'simulator' ? 'SIMULATOR' : 'DEVICE']?.trim() || undefined,
     configuration,
     team,
+    variant,
   };
 }
 
@@ -66,6 +70,9 @@ export function selectDestination(platform, selector, destinations) {
   return matches[0].udid || matches[0].identifier;
 }
 
+const outputDirectory = (options) =>
+  `build/ios-${options.platform}${options.variant === 'local' ? '-local' : ''}`;
+
 /** Compile without booting a simulator, installing an app, or starting Metro. */
 export function buildCommand(options, cwd, destinationId) {
   const destination = destinationId
@@ -85,7 +92,7 @@ export function buildCommand(options, cwd, destinationId) {
       '-destination',
       destination,
       '-derivedDataPath',
-      resolve(cwd, `build/ios-${options.platform}`),
+      resolve(cwd, outputDirectory(options)),
       // Simulator Keychain access needs signed entitlements. Ad-hoc signing
       // needs no Apple account and preserves those entitlements for SecureStore.
       ...(options.platform === 'simulator'
@@ -149,17 +156,19 @@ export function runCommand(command, args, options = {}) {
 function appBinaryPath(options, cwd = process.cwd()) {
   return resolve(
     cwd,
-    `build/ios-${options.platform}/Build/Products/${options.configuration}-${options.platform === 'simulator' ? 'iphonesimulator' : 'iphoneos'}/HandyLANdy.app`,
+    `${outputDirectory(options)}/Build/Products/${options.configuration}-${options.platform === 'simulator' ? 'iphonesimulator' : 'iphoneos'}/HandyLANdy.app`,
   );
 }
 
 export async function runWorkflow(options, { runner = runCommand, cwd = process.cwd() } = {}) {
   if (process.platform !== 'darwin' && runner === runCommand)
     throw new Error('Local iOS builds require macOS and Xcode.');
+  const env = { ...process.env, APP_VARIANT: options.variant };
   await runner('npx', [...expo, 'prebuild', '--platform', 'ios', '--no-clean', '--no-install'], {
     cwd,
+    env,
   });
-  await runner('pod', ['install'], { cwd: resolve(cwd, 'ios') });
+  await runner('pod', ['install'], { cwd: resolve(cwd, 'ios'), env });
   let destinationId;
   if (options.action === 'run' || options.selector) {
     if (options.platform === 'simulator') {
@@ -167,6 +176,7 @@ export async function runWorkflow(options, { runner = runCommand, cwd = process.
         await runner('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
           cwd,
           capture: true,
+          env,
         }),
       );
       destinationId = selectDestination(
@@ -176,13 +186,13 @@ export async function runWorkflow(options, { runner = runCommand, cwd = process.
       );
     } else {
       const listing = JSON.parse(
-        await runner('xcrun', ['xcdevice', 'list'], { cwd, capture: true }),
+        await runner('xcrun', ['xcdevice', 'list'], { cwd, capture: true, env }),
       );
       destinationId = selectDestination('device', options.selector, listing);
     }
   }
   const command = buildCommand(options, cwd, destinationId);
-  await runner(command.command, command.args, { cwd });
+  await runner(command.command, command.args, { cwd, env });
   if (options.action === 'run') {
     await runner(
       'npx',
@@ -196,8 +206,9 @@ export async function runWorkflow(options, { runner = runCommand, cwd = process.
         destinationId,
         '--binary',
         appBinaryPath(options, cwd),
+        ...(options.variant === 'local' ? ['--port', '8082'] : []),
       ],
-      { cwd },
+      { cwd, env },
     );
   }
 }
