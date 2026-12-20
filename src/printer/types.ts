@@ -42,6 +42,7 @@ export interface PrinterStatus {
   state?: string;
   progress?: number;
   remainingMinutes?: number;
+  remainingMinutesReportedAt?: number;
   layer?: number;
   totalLayers?: number;
   nozzleTemperature?: number;
