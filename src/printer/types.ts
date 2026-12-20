@@ -37,6 +37,7 @@ export interface PrinterStatus {
   lastReportAt?: number;
   jobName?: string;
   jobId?: string;
+  gcodeFile?: string;
   printError?: number;
   hmsErrors?: string[];
   state?: string;

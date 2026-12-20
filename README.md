@@ -55,6 +55,8 @@ To explore without a printer, choose **Try demo** on the empty dashboard or the 
 
 MQTT uses TLS port **8883**. Cameras use RTSPS port **322** or TLS JPEG port **6000**. Guest Wi-Fi isolation, VPNs, firewall rules, and changed printer IPs can prevent connections.
 
+Print thumbnails are read from the job's 3MF file over FTPS (port **990** plus a passive data port). Both channels use TLS and the saved printer's certificate setting. The file must be available on printer storage. Missing thumbnails, ambiguous plates, unsupported transfers, and archives over 32 MiB retain the original printer artwork. Downloads stay in memory and stop when the dashboard loses focus, the app enters the background, or the connection or job changes. Pull to refresh to retry. Real-printer FTPS compatibility remains unverified; automated tests use synthetic protocol fixtures.
+
 Profiles are stored locally with AsyncStorage; access codes use Keychain/Android Keystore through SecureStore. Web mode cannot save real printer credentials. Keep access codes and authenticated stream URLs out of logs, screenshots, and issue reports.
 
 ## Printer controls

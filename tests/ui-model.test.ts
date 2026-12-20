@@ -30,7 +30,7 @@ test('completion time follows remaining-time reports and shows the date across m
     remainingMinutes: 10,
     remainingMinutesReportedAt: reportedAt,
   };
-  const timeOptions = { hour: 'numeric', minute: '2-digit' } as const;
+  const timeOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
   assert.equal(
     formatCompletionTime(status, reportedAt),
     new Date(2026, 11, 19, 23, 40).toLocaleString(undefined, timeOptions),

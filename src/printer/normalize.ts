@@ -92,12 +92,20 @@ export function normalizeReport(
       break;
     }
   }
+  const changedPrint = printChanged(previous, next);
+  if (changedPrint || next.jobName !== previous.jobName) delete next.gcodeFile;
+  if (changedPrint && (typeof print.subtask_name !== 'string' || print.subtask_name.length > 1024))
+    delete next.jobName;
+  if (typeof print.gcode_file === 'string' && print.gcode_file.length <= 1024) {
+    next.gcodeFile = print.gcode_file;
+    changed = true;
+  }
   const remainingMinutes = number(print.mc_remaining_time);
   if (remainingMinutes !== undefined) {
     next.remainingMinutes = remainingMinutes;
     next.remainingMinutesReportedAt = now;
     changed = true;
-  } else if (printChanged(previous, next)) {
+  } else if (changedPrint) {
     delete next.remainingMinutes;
     delete next.remainingMinutesReportedAt;
   } else if (previous.state === 'PAUSE' && next.state !== 'PAUSE') {

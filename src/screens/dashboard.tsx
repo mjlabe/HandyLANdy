@@ -7,6 +7,7 @@ import { CameraPanel } from '@/components/camera-panel';
 import { PrinterControls } from '@/components/printer-controls';
 import { Icon, IconButton } from '@/components/icon';
 import { PrinterArt } from '@/components/printer-art';
+import { PrintPreview } from '@/components/print-preview';
 import { DemoPanel } from '@/components/demo-panel';
 import type { FilamentTray, PrinterStatus } from '@/printer/types';
 import { printerCapabilities } from '@/printer/capabilities';
@@ -15,6 +16,7 @@ import { radius, spacing, useTheme } from '@/theme';
 import {
   formatCompletionTime,
   formatDuration,
+  formatPrintState,
   formatTemperature,
   isStatusStale,
 } from '@/utils/format';
@@ -107,16 +109,14 @@ function DeviceHeader() {
 function JobSummary() {
   const state = usePrinters();
   const theme = useTheme();
-  const [showCompletionTime, setShowCompletionTime] = useState(false);
   const { connection, status } = state.snapshot;
   const progress =
     status.progress === undefined ? undefined : Math.min(100, Math.max(0, status.progress));
-  const printState = status.state?.replaceAll('_', ' ') ?? 'No print status';
+  const printState = formatPrintState(status.state);
   const completionTime =
     state.foreground && connection === 'connected'
       ? formatCompletionTime(status, state.now)
       : undefined;
-  const showingCompletionTime = showCompletionTime && completionTime !== undefined;
   const timeLeft = formatDuration(status.remainingMinutes);
   return (
     <Section style={{ gap: spacing.sm, padding: 12 }}>
@@ -131,7 +131,17 @@ function JobSummary() {
             backgroundColor: theme.background,
           }}
         >
-          <PrinterArt size={48} />
+          {state.profile && !state.demo ? (
+            <PrintPreview
+              key={`${status.jobId}-${status.jobName}-${status.gcodeFile}`}
+              profile={state.profile}
+              accessCode={state.accessCode}
+              status={status}
+              enabled={state.foreground && state.enabled && connection === 'connected'}
+            />
+          ) : (
+            <PrinterArt size={48} />
+          )}
         </View>
         <View style={{ flex: 1, gap: spacing.xs }}>
           <Label variant="label" numberOfLines={1}>
@@ -141,41 +151,56 @@ function JobSummary() {
             {printState} · Layer {status.layer ?? '—'}/{status.totalLayers ?? '—'}
           </Label>
         </View>
-        <Pressable
-          accessible={completionTime !== undefined}
-          accessibilityRole="button"
-          accessibilityLabel={
-            showingCompletionTime ? `Estimated completion at ${completionTime}` : `${timeLeft} left`
-          }
-          accessibilityHint={
-            showingCompletionTime ? 'Shows time left' : 'Shows estimated completion time'
-          }
-          disabled={completionTime === undefined}
-          onPress={() => setShowCompletionTime((show) => !show)}
-          style={({ pressed }) => ({
+        <View
+          style={{
             alignItems: 'flex-end',
             justifyContent: 'center',
             gap: spacing.xs,
             minHeight: 44,
             maxWidth: '55%',
-            opacity: pressed ? 0.5 : 1,
-          })}
+          }}
         >
-          <Label variant="title" selectable={false} style={{ fontVariant: ['tabular-nums'] }}>
+          <Label variant="title" style={{ fontVariant: ['tabular-nums'] }}>
             {progress === undefined ? '—' : `${Math.round(progress)}%`}
           </Label>
-          <Label
-            variant="caption"
-            selectable={false}
+          <View
             style={{
-              color: completionTime === undefined ? theme.muted : theme.text,
-              textAlign: 'right',
-              textDecorationLine: completionTime === undefined ? 'none' : 'underline',
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: spacing.xs,
             }}
           >
-            {showingCompletionTime ? `ETA ${completionTime}` : `${timeLeft} left`}
-          </Label>
-        </Pressable>
+            <Label
+              variant="caption"
+              style={{
+                color: completionTime === undefined ? theme.muted : theme.text,
+                textAlign: 'right',
+                fontVariant: ['tabular-nums'],
+                flexShrink: 1,
+              }}
+            >
+              {`${timeLeft} left`}
+            </Label>
+            {completionTime !== undefined && (
+              <View
+                accessible
+                accessibilityLabel={`Estimated completion at ${completionTime}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}
+              >
+                <Label variant="caption">(</Label>
+                <Icon name="clock" size={11} />
+                <Label
+                  variant="caption"
+                  style={{ fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' }}
+                >
+                  {`${completionTime})`}
+                </Label>
+              </View>
+            )}
+          </View>
+        </View>
       </View>
       <View
         accessibilityRole="progressbar"
