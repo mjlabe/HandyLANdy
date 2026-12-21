@@ -109,6 +109,7 @@ function DeviceHeader() {
 function JobSummary() {
   const state = usePrinters();
   const theme = useTheme();
+  const [showCompletionTime, setShowCompletionTime] = useState(false);
   const { connection, status } = state.snapshot;
   const progress =
     status.progress === undefined ? undefined : Math.min(100, Math.max(0, status.progress));
@@ -118,6 +119,7 @@ function JobSummary() {
       ? formatCompletionTime(status, state.now)
       : undefined;
   const timeLeft = formatDuration(status.remainingMinutes);
+  const showingCompletionTime = showCompletionTime && completionTime !== undefined;
   return (
     <Section style={{ gap: spacing.sm, padding: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -151,55 +153,45 @@ function JobSummary() {
             {printState} · Layer {status.layer ?? '—'}/{status.totalLayers ?? '—'}
           </Label>
         </View>
-        <View
-          style={{
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            showingCompletionTime ? `Estimated completion at ${completionTime}` : `${timeLeft} left`
+          }
+          accessibilityHint={
+            completionTime === undefined
+              ? undefined
+              : showingCompletionTime
+                ? 'Shows time left'
+                : 'Shows estimated completion time'
+          }
+          accessibilityState={{ disabled: completionTime === undefined }}
+          disabled={completionTime === undefined}
+          onPress={() => setShowCompletionTime((show) => !show)}
+          style={({ pressed }) => ({
             alignItems: 'flex-end',
             justifyContent: 'center',
             gap: spacing.xs,
             minHeight: 44,
             maxWidth: '55%',
-          }}
+            opacity: pressed ? 0.5 : 1,
+          })}
         >
-          <Label variant="title" style={{ fontVariant: ['tabular-nums'] }}>
+          <Label variant="title" selectable={false} style={{ fontVariant: ['tabular-nums'] }}>
             {progress === undefined ? '—' : `${Math.round(progress)}%`}
           </Label>
-          <View
+          <Label
+            variant="caption"
+            selectable={false}
             style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: spacing.xs,
+              color: completionTime === undefined ? theme.muted : theme.text,
+              textAlign: 'right',
+              fontVariant: ['tabular-nums'],
             }}
           >
-            <Label
-              variant="caption"
-              style={{
-                color: completionTime === undefined ? theme.muted : theme.text,
-                textAlign: 'right',
-                fontVariant: ['tabular-nums'],
-                flexShrink: 1,
-              }}
-            >
-              {`${timeLeft} left`}
-            </Label>
-            {completionTime !== undefined && (
-              <View
-                accessible
-                accessibilityLabel={`Estimated completion at ${completionTime}`}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 }}
-              >
-                <Label variant="caption">(eta</Label>
-                <Label
-                  variant="caption"
-                  style={{ fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' }}
-                >
-                  {`${completionTime})`}
-                </Label>
-              </View>
-            )}
-          </View>
-        </View>
+            {showingCompletionTime ? `ETA ${completionTime}` : `${timeLeft} left`}
+          </Label>
+        </Pressable>
       </View>
       <View
         accessibilityRole="progressbar"

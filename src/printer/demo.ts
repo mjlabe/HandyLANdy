@@ -63,7 +63,7 @@ export function createDemoController(dependencies: DemoDependencies = {}) {
             subtask_id: 'synthetic-print',
             subtask_name: 'Synthetic calibration cube',
             mc_percent: 55,
-            mc_remaining_time: 38,
+            mc_remaining_time: 68,
             layer_num: 110,
             total_layer_num: 200,
             nozzle_temper: 215,
