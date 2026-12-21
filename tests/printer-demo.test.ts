@@ -48,7 +48,7 @@ test('demo loads labeled synthetic readings without exposing camera credentials 
   assert.match(state.profile!.name, /simulated/i);
   assert.equal(state.snapshot.connection, 'connected');
   assert.equal(state.snapshot.status.state, 'RUNNING');
-  assert.equal(state.snapshot.status.progress, 42);
+  assert.equal(state.snapshot.status.progress, 55);
   assert.equal(state.snapshot.status.partFan, 60);
   assert.equal(state.snapshot.status.auxiliaryFan, 0);
   assert.equal(state.snapshot.status.chamberFan, 80);

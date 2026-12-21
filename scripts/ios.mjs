@@ -164,35 +164,61 @@ export async function runWorkflow(options, { runner = runCommand, cwd = process.
   if (process.platform !== 'darwin' && runner === runCommand)
     throw new Error('Local iOS builds require macOS and Xcode.');
   const env = { ...process.env, APP_VARIANT: options.variant };
-  await runner('npx', [...expo, 'prebuild', '--platform', 'ios', '--no-clean', '--no-install'], {
-    cwd,
-    env,
-  });
-  await runner('pod', ['install'], { cwd: resolve(cwd, 'ios'), env });
+  const prebuild = (variant) =>
+    runner('npx', [...expo, 'prebuild', '--platform', 'ios', '--no-clean', '--no-install'], {
+      cwd,
+      env: { ...env, APP_VARIANT: variant },
+    });
   let destinationId;
-  if (options.action === 'run' || options.selector) {
-    if (options.platform === 'simulator') {
-      const listing = JSON.parse(
-        await runner('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
-          cwd,
-          capture: true,
-          env,
-        }),
-      );
-      destinationId = selectDestination(
-        'simulator',
-        options.selector,
-        Object.values(listing.devices).flat(),
-      );
-    } else {
-      const listing = JSON.parse(
-        await runner('xcrun', ['xcdevice', 'list'], { cwd, capture: true, env }),
-      );
-      destinationId = selectDestination('device', options.selector, listing);
+  let buildError;
+  try {
+    await prebuild(options.variant);
+    await runner('pod', ['install'], { cwd: resolve(cwd, 'ios'), env });
+    if (options.action === 'run' || options.selector) {
+      if (options.platform === 'simulator') {
+        const listing = JSON.parse(
+          await runner('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
+            cwd,
+            capture: true,
+            env,
+          }),
+        );
+        destinationId = selectDestination(
+          'simulator',
+          options.selector,
+          Object.values(listing.devices).flat(),
+        );
+      } else {
+        const listing = JSON.parse(
+          await runner('xcrun', ['xcdevice', 'list'], { cwd, capture: true, env }),
+        );
+        destinationId = selectDestination('device', options.selector, listing);
+      }
+    }
+    const command = buildCommand(options, cwd, destinationId);
+    await runner(command.command, command.args, { cwd, env });
+  } catch (error) {
+    buildError = error;
+    throw error;
+  } finally {
+    if (options.variant === 'local') {
+      try {
+        // The shared workspace must be back on the regular app before Xcode
+        // can be used again, even if compilation failed or Metro stays open.
+        await prebuild('production');
+      } catch (restoreError) {
+        if (buildError)
+          throw Object.assign(
+            new AggregateError(
+              [buildError, restoreError],
+              `${buildError.message}\nRestoring the regular Xcode project also failed: ${restoreError.message}`,
+            ),
+            { exitCode: buildError.exitCode || 1 },
+          );
+        throw restoreError;
+      }
     }
   }
-  const command = buildCommand(options, cwd, destinationId);
-  await runner(command.command, command.args, { cwd, env });
   if (options.action === 'run') {
     await runner(
       'npx',

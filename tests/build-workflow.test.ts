@@ -179,7 +179,13 @@ test('local device workflow keeps its identity, build output and Metro port sepa
     DEVICE: "Marc's iPhone",
   });
   await runWorkflow(options, { runner, cwd: '/project with spaces' });
-  assert.ok(calls.every((call) => call.env.APP_VARIANT === 'local'));
+  const restoration = calls.find(
+    (call) => call.args.includes('prebuild') && call.env.APP_VARIANT === 'production',
+  );
+  assert.ok(restoration);
+  assert.ok(
+    calls.filter((call) => call !== restoration).every((call) => call.env.APP_VARIANT === 'local'),
+  );
   const compilation = calls.find((call) => call.command === 'xcodebuild')!;
   assert.ok(compilation.args.includes('/project with spaces/build/ios-device-local'));
   assert.ok(compilation.args.includes('id=DEVICE-ID'));
@@ -189,6 +195,79 @@ test('local device workflow keeps its identity, build output and Metro port sepa
     '/project with spaces/build/ios-device-local/Build/Products/Debug-iphoneos/HandyLANdy.app',
   );
   assert.equal(launch.args[launch.args.indexOf('--port') + 1], '8082');
+});
+
+for (const failingStage of [undefined, 'prebuild', 'pods', 'compile'] as const) {
+  test(`local workflow restores the regular Xcode project ${failingStage ? `after ${failingStage} fails` : 'before launching'}`, async () => {
+    let nativeVariant = 'production';
+    let launchVariant: string | undefined;
+    const failure = Object.assign(new Error(`${failingStage} failed`), { exitCode: 65 });
+    const runner = async (
+      command: string,
+      args: string[],
+      options: { env?: NodeJS.ProcessEnv } = {},
+    ) => {
+      const variant = options.env?.APP_VARIANT;
+      if (args.includes('prebuild')) {
+        nativeVariant = variant!;
+        if (variant === 'local' && failingStage === 'prebuild') throw failure;
+      }
+      if (command === 'pod' && failingStage === 'pods') throw failure;
+      if (command === 'xcodebuild') {
+        assert.equal(nativeVariant, 'local');
+        if (failingStage === 'compile') throw failure;
+      }
+      if (args.includes('run:ios')) {
+        launchVariant = nativeVariant;
+        assert.equal(variant, 'local', 'the Local binary still needs its own launcher config');
+      }
+      return command === 'xcrun' ? JSON.stringify(devices) : '';
+    };
+    const request = runWorkflow(parseOptions(['run', 'device'], { APP_VARIANT: 'local' }), {
+      runner,
+      cwd: '/project',
+    });
+    if (failingStage) await assert.rejects(request, (error: unknown) => error === failure);
+    else await request;
+    assert.equal(nativeVariant, 'production');
+    assert.equal(launchVariant, failingStage ? undefined : 'production');
+  });
+}
+
+test('a failed Xcode-project restoration blocks launch and preserves build errors', async () => {
+  for (const buildFails of [false, true]) {
+    const buildFailure = Object.assign(new Error('compile failed'), { exitCode: 65 });
+    const restoreFailure = Object.assign(new Error('restore failed'), { exitCode: 42 });
+    let launched = false;
+    const runner = async (
+      command: string,
+      args: string[],
+      options: { env?: NodeJS.ProcessEnv } = {},
+    ) => {
+      if (command === 'xcodebuild' && buildFails) throw buildFailure;
+      if (args.includes('prebuild') && options.env?.APP_VARIANT === 'production')
+        throw restoreFailure;
+      if (args.includes('run:ios')) launched = true;
+      return command === 'xcrun' ? JSON.stringify(devices) : '';
+    };
+    await assert.rejects(
+      runWorkflow(parseOptions(['run', 'device'], { APP_VARIANT: 'local' }), {
+        runner,
+        cwd: '/project',
+      }),
+      (error: unknown) => {
+        if (buildFails) {
+          assert.ok(error instanceof AggregateError);
+          assert.deepEqual(error.errors, [buildFailure, restoreFailure]);
+          assert.equal((error as AggregateError & { exitCode: number }).exitCode, 65);
+        } else {
+          assert.equal(error, restoreFailure);
+        }
+        return true;
+      },
+    );
+    assert.equal(launched, false);
+  }
 });
 
 for (const platform of ['simulator', 'device'] as const) {
